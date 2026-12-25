@@ -1,0 +1,11 @@
+// 通り道: s 16mごとに [左右,上下,動ける割合] を求めて assets/corr.json へ。障害物(遮断壁など)は外した配置で調べる
+import{C,F,ST,SID,layout,out}from'./stage.mjs';import{place}from'../src/course.js';import{Sim}from'../src/sim.js';import fs from'fs';
+const L=layout(),LOW=SID==='sea'?9:ST.low??-1e9;L.obs=[];const sim=new Sim(F,L),hx=15,hy=9,LS=[-24,-16,-8,0,8,16,24],VS=[-16,-12,-8,-4,0,4,8,12,16,20,24,28],N=Math.ceil(C.L/16);
+const cost=[];for(let i=0;i<N;i++){const s=i*16,row=[];for(const l of LS)for(const v of VS){let k=-1;for(const q of[1,.6,.3,0]){let ok=true;for(const[a,b]of q?[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]:[[0,0]]){const p=place(C.main,s,l+a*hx*q,v+b*hy*q);if(p[1]<LOW||sim.solid(p)<4.5){ok=false;break}}if(ok){k=q;break}}row.push(k)}cost.push(row)}
+const M=LS.length*VS.length,ev=(i,j)=>{let k=1;for(let d=-2;d<=2;d++){const r=cost[Math.max(0,Math.min(N-1,i+d))];k=Math.min(k,r[j])}return(k<0?900:(1-k)*22)+Math.abs(LS[j/VS.length|0])*.10+Math.abs(VS[j%VS.length])*.12};
+let D=new Float64Array(M).map((_,j)=>ev(0,j));const B=[];for(let i=1;i<N;i++){const E=new Float64Array(M),b=new Int16Array(M);for(let j=0;j<M;j++){const a=j/VS.length|0,c=j%VS.length;let m=1e18,q=0;for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++){const A=a+x,Y=c+y;if(A<0||Y<0||A>=LS.length||Y>=VS.length)continue;const u=D[A*VS.length+Y]+Math.abs(x)*5+Math.abs(y)*3;if(u<m){m=u;q=A*VS.length+Y}}E[j]=m+ev(i,j);b[j]=q}B.push(b);D=E}
+let j=D.indexOf(Math.min(...D));const P=[j];for(let i=N-2;i>=0;i--)P.unshift(j=B[i][j]);let bad=0;
+let O=P.map((j,i)=>{let k=1;for(let d=-3;d<=3;d++)k=Math.min(k,cost[Math.max(0,Math.min(N-1,i+d))][j]);if(k<0){bad++;k=0}return[LS[j/VS.length|0],VS[j%VS.length],k]});
+for(let n=0;n<3;n++)O=O.map((o,i)=>o.map((v,a)=>{let s=0,w=0;for(let d=-3;d<=3;d++){const q=O[Math.max(0,Math.min(N-1,i+d))],g=4-Math.abs(d);s+=q[a]*g;w+=g}return s/w}));
+let hit=0,mn=1e9;O.forEach((o,i)=>{for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const d=sim.solid(place(C.main,i*16,o[0]+a*hx*o[2],o[1]+b*hy*o[2]));if(d<mn)mn=d;if(d<2.5)hit++}});
+fs.writeFileSync(out('corr.json'),JSON.stringify(O.map(o=>o.map(v=>+v.toFixed(2)))));console.log('N',N,'詰まり',bad,'近すぎ',hit,'最小の空きm',mn.toFixed(1),'動ける割合の平均',(O.reduce((a,o)=>a+o[2],0)/N).toFixed(2));

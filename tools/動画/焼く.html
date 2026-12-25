@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>音を焼く</title><pre id="o">待機</pre><script>
+// 録音.mjs が書き留めた手順を、ブラウザの本物の音の部品で1本にして保存する。 ?f=動画/作業/<名前>
+const q=new URLSearchParams(location.search).get('f'),say=t=>{document.title=t;o.textContent+='\n'+t};
+(async()=>{const J=await(await fetch('../../'+q+'.json')).json(),raw=await(await fetch('../../'+q+'.bin')).arrayBuffer(),SR=48000,C=new OfflineAudioContext(2,Math.ceil(J.dur*SR),SR),N={0:C.destination},born={},bad={};
+const B=J.buf.map(([p,n,c,sr])=>{const b=C.createBuffer(c,n,sr);for(let k=0;k<c;k++){const s=new Int16Array(raw,p+k*n*2,n),d=b.getChannelData(k);for(let i=0;i<n;i++)d[i]=s[i]/32767*2}return b});
+const err=(k,e)=>{bad[k+': '+e.message]=(bad[k+': '+e.message]||0)+1},tgt=d=>Array.isArray(d)?N[d[0]][d[1]]:N[d];
+for(const[t,k,id,...a]of J.ops)try{switch(k){
+ case'n':N[id]=C[a[0]](...a[1]);born[id]=t;break;case'c':N[id].connect(tgt(a[0]),...(a[1]||[]));break;case'd':/* 途中の切り離しは、焼く前にはできないので残す */break;
+ case'v':{const p=N[id][a[0]];if(born[id]===t)p.value=a[1];else p.setValueAtTime(a[1],t);break}
+ case'p':N[id][a[0]][a[1]](...a[2]);break;case'b':N[id].buffer=B[a[0]-1];break;case'q':N[id][a[0]]=a[0]==='curve'?new Float32Array(a[1]):a[1];break;
+ case's':if(N[id].buffer)N[id].start(a[0],a[1],...(a[2]!=null?[a[2]]:[]));else N[id].start(a[0]);break;case'e':N[id].stop(a[0]);break}}catch(e){err(k+' '+(a[0]??''),e)}
+say('組んだ '+J.ops.length+'手順 失敗 '+JSON.stringify(bad).slice(0,600));const r=await C.startRendering(),n=r.length,f=new Float32Array(n*2),l=r.getChannelData(0),h=r.getChannelData(1);let pk=0;for(let i=0;i<n;i++){f[i*2]=l[i];f[i*2+1]=h[i];pk=Math.max(pk,Math.abs(l[i]),Math.abs(h[i]))}
+const s=await fetch('/'+encodeURI(q)+'.f32',{method:'POST',body:f.buffer});say('保存 '+s.status+' 長さ '+(n/SR).toFixed(2)+'秒 最大 '+pk.toFixed(3))})().catch(e=>say('失敗 '+e.stack))
+</script>

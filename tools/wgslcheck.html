@@ -1,0 +1,6 @@
+<script type="module">
+import*as W from'../src/wgsl_world.js';import*as L from'../src/wgsl_light.js';import*as X from'../src/wgsl_fx.js';
+const d=await(await navigator.gpu.requestAdapter()).requestDevice();const out=[];
+for(const[n,m]of[['world',W],['light',L],['fx',X]])for(const k in m){if(typeof m[k]!=='string'||['ATM_CPU','FOGAP','BRDF'].includes(k))continue;d.pushErrorScope('validation');const c=m[k],i=await d.createShaderModule({code:c}).getCompilationInfo();await d.popErrorScope();for(const x of i.messages)if(x.type==='error'){const l=c.split('\n')[x.lineNum-1]||'';out.push(`${n}.${k}:${x.lineNum}:${x.linePos} ${x.message} >>> ${l.slice(Math.max(0,x.linePos-70),x.linePos+50)}`)}}
+window.R=out.length?out:['all ok'];document.body.textContent=window.R.join('\n');
+</script><body>

@@ -1,0 +1,40 @@
+// 人の暮らしの大きさを教える物: 雪崩に半分うまった村・洞の中の野営地・氷の壁の鎖はしご・洞の天井の太いつらら
+import{Kit,rx,ry,rz}from'../../kit.js';import{rng,norm,add,sub,mul,lerp}from'../../math.js';import{M,lump}from'./form.js';import{at,place,ROOF,roof,hole}from'./plan.js';
+// 切妻の家。L,w=半分の長さと幅 h=軒までの高さ
+function house(k,L,w,h,R,st){k.cb([0,h/2-2,0],[L,h/2+2,w],st?M.rock:M.hull,.08);const g=w*(.95+R()*.35),o=.9,rf=(x0,x1)=>k.prism([[-w-o,h-.5],[w+o,h-.5],[w+o,h+.35],[0,h+g+1.0],[-w-o,h+.35]],x0,x1,M.snow,(a,b,z)=>[z,b,a]);rf(-L-o,L+o);
+ k.prism([[-w,h-.6],[w,h-.6],[0,h+g-.7]],-L-.08,L+.08,st?M.rock:M.hull,(a,b,z)=>[z,b,a]);
+ for(let y=1.6;y<h-.6;y+=2.7){for(let x=-L+1.5;x<L-.8;x+=2.3)for(const e of[-1,1])if(R()<.78)k.cb([x,y,e*(w+.04)],[.52,.62,.05],M.lamp,0);for(let z=-w+1.5;z<w-.8;z+=2.2)for(const e of[-1,1])if(R()<.8)k.cb([e*(L+.04),y,z],[.05,.62,.5],M.lamp,0)}
+ for(const e of[-1,1])k.cb([e*(L+.12),h+g*.35,0],[.05,.6,.5],M.lamp,0);const cx=(R()-.5)*L;k.cb([cx,h+g+.4,w*.3],[.55,1.5,.55],M.rock,.05);k.cb([cx,h+g+2.05,w*.3],[.7,.22,.7],M.snow,.08)}
+// 教会。鐘楼と尖り屋根、細長い窓
+function church(k,R){house(k,9.5,5.2,8.2,R,1);const T=3.1,x=-12.2,H=22;k.cb([x,H/2-2,0],[T,H/2+2,T],M.rock,.12);for(const y of[7,14,H-.3])k.cb([x,y,0],[T+.35,.32,T+.35],M.snow,.1);
+ for(const e of[-1,1]){for(const y of[4,10.6]){k.cb([x,y,e*(T+.04)],[.42,1.25,.05],M.lamp,0);k.cb([x+e*(T+.04),y,0],[.05,1.25,.42],M.lamp,0)}for(const u of[-1.1,1.1]){k.cb([x+u,18,e*(T+.05)],[.5,1.7,.06],M.lamp,0);k.cb([x+e*(T+.05),18,u],[.06,1.7,.5],M.lamp,0)}}
+ k.lathe([x,H,0],[0,1,0],[[0,T*1.36],[1.2,T*1.12],[13.5,.10],[13.6,0]],M.st,4,1,.785);k.lathe([x,H+.25,0],[0,1,0],[[0,T*1.40],[1.0,T*1.18],[4.5,T*.74]],M.snow,4,1,.785);k.rod([x,H+13,0],[x,H+17,0],.13,M.st,5);k.cb([x,H+15.8,0],[.09,.09,.9],M.st,0);
+ for(const e of[-1,1])for(let i=-1;i<=2;i++)k.cb([i*4.1+.2,3.9,e*5.26],[.45,1.7,.06],M.lamp,0)}
+// 丸い天幕。中の灯が布を透ける
+const tent=(k,x,z,r,a)=>{const T=ry(a),P=v=>add(T(v),[x,0,z]),n=8;const D=[];for(let i=0;i<=5;i++){const t=i/5*1.52;D.push([Math.sin(t)*r*.86,Math.cos(t)*r])}k.lathe([x,-.2,z],[0,1,0],D,M.red,14);for(let i=0;i<n;i++){const b=i/n*6.283;const L=[];for(let j=0;j<=5;j++){const t=j/5*1.45;L.push(P([Math.cos(b)*Math.cos(t)*r*1.02,Math.sin(t)*r*.88-.2,Math.sin(b)*Math.cos(t)*r*1.02]))}k.pipe(L,.06,M.st,3)}
+ k.cb(P([r*.97,r*.32,0]),[.12,r*.34,r*.24],M.lamp,.04,T);for(const e of[-1,1])k.cb(P([e*r*.42,r*.62,r*.66]),[.32,.24,.05],M.lamp,0,T);k.lathe([x,r*.86-.3,z],[0,1,0],[[0,.7],[.35,.5],[.4,0]],M.snow,8)};
+function camp(k,R){for(const[x,z,r,a]of[[0,0,4.4,.4],[10,-5,3.3,2.2],[9,5,3.6,-.6],[-10,4,3.5,1.1],[-9,-6,3.0,3.4],[20,1,3.1,.2]])tent(k,x,z,r,a);
+ // 灯の綱と投光器のやぐら
+ const P=[[-16,-9],[-3,-9.5],[8,-10.5],[20,-6],[26,3],[14,10],[0,8.5],[-14,9.5]],h=5.4;P.forEach(([x,z],i)=>{k.rod([x,-1.5,z],[x,h,z],.10,M.st,4);const q=P[(i+1)%P.length];for(let j=0,n=7;j<n;j++){const f=t=>[lerp(x,q[0],t),h-1.5*4*t*(1-t),lerp(z,q[1],t)];k.rod(f(j/n),f((j+1)/n),.035,M.st,3);if(j)k.cb(add(f(j/n),[0,-.28,0]),[.17,.22,.17],M.lamp,0)}});
+ for(const[x,z]of[[-20,-2],[30,-3]]){for(const e of[-1,1])for(const f of[-1,1])k.rod([x+e*1.4,-1.5,z+f*1.4],[x+e*.4,13,z+f*.4],.12,M.st,4);for(let i=0;i<5;i++){const y=i*2.6,w=1.4-i*.2;for(const e of[-1,1]){k.rod([x-w,y,z+e*w],[x+w-.2,y+2.6,z+e*(w-.2)],.06,M.st,3);k.rod([x+e*w,y,z-w],[x+e*(w-.2),y+2.6,z+w-.2],.06,M.st,3)}}k.cb([x,13.3,z],[1.1,.15,1.1],M.st,0);for(const e of[-1,1])k.cb([x+e*.7,14.1,z],[.45,.55,.7],M.lamp,.08)}
+ for(let i=0;i<26;i++){const x=(R()-.5)*48,z=(R()<.5?-1:1)*(7+R()*6),r=.4+R()*.7;k.cb([x,r*.6,z],[r*(.8+R()),r*.8,r],R()<.5?M.red:M.hull,.06,ry(R()*3))}
+ // 雪上車
+ for(const[x,z,a]of[[-24,6,.3],[33,7,-2.7]]){const T=ry(a),Q=p=>add(T(p),[x,0,z]);for(const e of[-1,1])k.cb(Q([0,.9,e*1.5]),[2.9,.7,.5],M.st,.3,T);k.cb(Q([.2,2.2,0]),[2.3,.8,1.5],M.red,.3,T);k.cb(Q([-.5,3.4,0]),[1.3,.6,1.3],M.red,.25,T);for(const e of[-1,1])k.cb(Q([2.55,2.1,e*.9]),[.08,.26,.34],M.lamp,.02,T)}}
+// 氷の壁に打った足場: 折り返す階段・踊り場・灯。原点=床の高さ、-z が谷の側
+function stair(k,H,R){for(const x of[-2.2,2.2]){k.rod([x,-2,-1.7],[x,H,-1.7],.10,M.st,4);k.rod([x,-2,.2],[x,H,.2],.10,M.st,4)}const st=4;for(let y=0,i=0;y<H-1;y+=st,i++){const e=i%2?1:-1;k.cb([e*1.9,y,-.75],[.75,.09,1.1],M.st,0);for(const z of[-1.6,.1])k.rod([e*1.5,y,z],[-e*1.5,y+st,z],.08,M.st,3);for(let j=1;j<9;j++)k.cb([lerp(e*1.5,-e*1.5,j/9),y+st*j/9,-.75],[.16,.03,.85],M.st,0);k.rod([e*1.5,y+1,-1.6],[-e*1.5,y+st+1,-1.6],.04,M.st,3);if(i%2===0){k.rod([-2.2,y,-1.7],[2.2,y+st,-1.7],.05,M.st,3);k.cb([e*2.2,y+2.2,-1.95],[.26,.34,.26],M.lamp,.04)}k.rod([e*2.2,y,.2],[e*2.2,y,4],.09,M.st,3)}
+ k.cb([0,H,-1.2],[4.4,.14,2.4],M.st,0);for(const y of[.6,1.2])k.rod([-4.4,H+y,-3.5],[4.4,H+y,-3.5],.05,M.st,3);for(let x=-4.4;x<=4.4;x+=2.2)k.rod([x,H,-3.5],[x,H+1.2,-3.5],.05,M.st,3);k.cb([1.6,H+1.6,.3],[2.2,1.4,1.4],M.red,.2);k.cb([1.6,H+3.15,.3],[2.35,.22,1.55],M.snow,.1);for(const u of[.6,2.4])k.cb([u,H+1.9,-1.14],[.5,.42,.05],M.lamp,0);k.rod([-3.8,H,-3.2],[-3.8,H+5,-3.2],.09,M.st,4);k.lathe([-3.8,H+5,-3.2],[0,1,0],[[0,.4],[.8,.4],[1,0]],M.lamp,8)}
+export function folk(F,m,{set,spot,out,LAMPS,top}){const T=F.newCol(),den=p=>{F.column(p[0],p[2],T);return F.density(p[0],p[1],p[2],T)},floor=(s,l)=>{let v=-14;while(v>-80&&den(place(m,s,l,v))>0)v-=.6;return place(m,s,l,v)[1]},ceil=(s,l)=>{let v=26;while(v<96&&den(place(m,s,l,v))>0)v+=.8;return v};
+ // 村: 雪崩の通り道の下。家は山側の壁まで雪に埋まり、窓はまだ点いている
+ {const R=rng(207),W=new Kit(),put=(s,l,y,r,tl,f)=>{const k=new Kit(),o=spot(s,l);f(k);const k2=new Kit();k2.put(k,p=>mul(p,1.3),v=>v);set(W,k2,{...o,y:o.y-y},r,v=>rx(tl)(v))};put(11088,100,2.4,.35,-.03,k=>church(k,R));
+  for(const[s,l,L,w,h,r]of[[11048,94,6.5,4.0,5.6,.2],[11066,112,7.5,4.4,8.2,-.25],[11112,90,6,3.8,5.4,.6],[11124,108,8,4.6,8.4,.1],[11106,124,6.6,4.2,5.8,-.4],[11150,96,7,4.2,5.6,.3],[11152,117,6.2,4.0,8.2,-.15],[11180,104,8.4,4.6,5.8,.15],[11078,130,6,3.9,5.4,.5],[11204,92,6,3.8,5.4,-.5],[11212,114,7,4.2,8.2,.25],[11136,132,6.4,4,5.4,.1]]){put(s,l,1.2+R()*2.6,r,(R()-.5)*.16,k=>house(k,L,w,h,R,R()<.35));
+   // 山側に寄せた雪
+   for(let i=0;i<4;i++){const p=place(m,s+(R()-.5)*L*2.2,l+w+1+R()*3,0),y=top(p[0],p[2]);lump(W,[p[0],y+.6,p[2]],[3.2+R()*3,2.2+R()*2.6,3+R()*2.4],M.snow,R)}}
+  for(let i=0;i<9;i++){const s=11040+i*21,l=86+3*Math.sin(i),o=spot(s,l),k=new Kit();k.rod([0,-2,0],[0,5.6,0],.10,M.st,4);k.rod([0,5.6,0],[0,5.8,-1.3],.07,M.st,3);k.cb([0,5.4,-1.3],[.3,.36,.3],M.lamp,.05);set(W,k,o);if(i%2)LAMPS.push([o.x,o.y+6.6,o.z])}
+  out(W,2600);for(const[s,l,h]of[[11076,97,14],[11092,92,9],[11058,103,8],[11118,98,9],[11150,106,9],[11184,96,8]]){const p=place(m,s,l,0);LAMPS.push([p[0],top(p[0],p[2])+h,p[2]])}}
+ // 野営地。洞の床と、広い割れ目の底
+ for(const[s,l,r]of[[12735,-17,.12],[13070,15,-.1],[14395,24,.25],[15120,-15,.1],[15500,14,-.15]]){const W=new Kit(),k=new Kit(),R=rng(s),o=spot(s,l,floor(s,l)+.1);camp(k,R);set(W,k,o,r);out(W,1200);const c=Math.cos(o.a+r),q=Math.sin(o.a+r);for(const[x,z]of[[-19,-3],[2,2],[24,-3]])LAMPS.push([o.x+x*c-z*q,o.y+7,o.z+x*q+z*c])}
+ // 壁の足場
+ for(const[s,e,H]of[[3965,-1,58],[5010,1,52],[7480,1,50],[12680,1,62],[13160,-1,54],[15230,-1,58],[16096,-1,62],[16140,1,56],[16290,-1,50]]){const W=new Kit(),k=new Kit(),R=rng(s),w=at(m,s).w,y=floor(s,e*(w-2)),o=spot(s,e*(w-1.2),y);stair(k,H,R);set(W,k,o,e>0?0:Math.PI);out(W,1100);LAMPS.push(place(m,s,e*(w-6),y+H+4-at(m,s).y));LAMPS.push(place(m,s,e*(w-5),y+H*.4-at(m,s).y))}
+ // 太いつらら。洞の両脇の天井から束で下がる。飛ぶ高さ(+21)より上で止める
+ {const R=rng(881);let W=new Kit(),n=0;for(const[a,b]of ROOF){if(b-a<200)continue;for(let s=a+16;s<b-10;s+=15+R()*22)for(const e of[-1,1]){if(R()<.18)continue;const l=e*(21+R()*17);if(roof(s)<.7||hole(s,l)>.05)continue;const c=2+(R()*4|0);for(let j=0;j<c;j++){const s1=s+(R()-.5)*9,l1=l+(R()-.5)*8,v=ceil(s1,l1);if(v>90)continue;const L=Math.min(v-25,(j?.45+R()*.5:1)*(17+R()*12));if(L<4)continue;const r=.30+L*(.036+R()*.018),p=place(m,s1,l1,v+4),P=[],q=R()*6;for(let i=0;i<=9;i++){const u=i/9;P.push([u*(L+2.8),Math.max(0,r*(2.6*Math.pow(1-u,7)+1.2*Math.pow(1-u,2.2)+.75*Math.pow(1-u,.75))*(1+.10*Math.sin(u*19+q)))])}W.lathe(p,[(R()-.5)*.03,-1,(R()-.5)*.03],P,M.ice,9)}if(++n%16===0){out(W,1100);W=new Kit()}}}out(W,1100)}
+}

@@ -1,0 +1,7 @@
+// 警告の当たり外れ。事故の何秒前に出たか、出たのに何も起きなかった割合、出ていた時間の割合を測る
+import{fly,M,more}from'./fly.mjs';const A={...M,...more};
+for(const n of(process.argv[2]||'上手,普通,初心者').split(',')){const lead=[],miss=[],cnt={},len={},useless={};let T=0,onT=0,runs=+process.argv[3]||6,acc=0;
+ for(let q=0;q<runs;q++){const st={},last={};let lastA=-9;const open=[];fly(A[n],q,(s,I,dt)=>{if(s.phase!=='race')return;T+=dt;if(Object.keys(s.warn).length)onT+=dt;for(const e of s.ev){if(e.t==='warn'){cnt[e.kind]=(cnt[e.kind]||0)+1;st[e.kind]=s.t;open.push({k:e.kind,t:s.t,ok:false})}if(e.t==='warnend'){len[e.kind]=(len[e.kind]||0)+s.t-st[e.kind];last[e.kind]=s.t;const o=open.findLast(o=>o.k===e.kind);if(o)o.end=s.t}
+   if((e.t==='crash'||e.t==='scrape'||e.t==='hit')&&s.t-lastA>1.2){lastA=s.t;acc++;const o=open.filter(o=>(o.end??s.t)>s.t-.35);if(o.length){lead.push(s.t-Math.min(...o.map(o=>o.t)));o.forEach(o=>o.ok=true)}else miss.push(Math.round(s.s)+e.t+(e.k||''))}if(e.t==='brake')open.filter(o=>o.k==='brake'&&s.t-o.t<.9).forEach(o=>o.ok=true)}});
+  for(const o of open)if(!o.ok)useless[o.k]=(useless[o.k]||0)+1}
+ lead.sort((a,b)=>a-b);console.log(n,'1回あたり',Object.keys(cnt).map(k=>`${k} ${(cnt[k]/runs).toFixed(1)}回/平均${(len[k]/cnt[k]).toFixed(2)}秒/避けて済んだ${((useless[k]||0)/cnt[k]*100).toFixed(0)}%`).join(' ／ '),'表示時間',(onT/T*100).toFixed(1)+'%','事故',acc,'予告あり',lead.length,'予告の中央値',lead[lead.length>>1]?.toFixed(2),'予告なし',miss.join(' '))}

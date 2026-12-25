@@ -1,0 +1,4 @@
+// 道中から海蛇・大鯨に着いた時の状態を測る。再開時の初期値がこれとずれていないかを見る
+import{buildCourse}from'../src/course.js';import{Fight,LO}from'../src/fight.js';import{Bot}from'../src/bot.js';import{rng}from'../src/math.js';import fs from'fs';
+const J=n=>JSON.parse(fs.readFileSync(new URL('../assets/'+n,import.meta.url))),C=buildCourse(),a=J('corr.json'),b=J('range.json');
+for(const k of['初めて','下手','普通']){const o={serpent:[],whale:[]};for(let i=0;i<10;i++){const f=new Fight(C,a,b),r=rng(100+i);f.asp=16/9;f.reset(0,LO[0]);f.r=rng((100+i)*7+1);const B=new Bot(k,r),I={asp:16/9,x:0,y:0};while(f.phase==='play'&&f.play<540){Object.assign(I,{fire:false,ms:false,roll:false,rh:false,sp:false},B.step(f,1/60));f.step(1/120,I);I.roll=false;f.step(1/120,I);for(const e of f.ev)if(e.t==='boss')o[e.k].push([f.lv,Math.round(f.shield*10)/10,Math.round(f.bg*10)/10]);f.ev.length=0}}for(const q in o)console.log(k,q,o[q].length+'/10','武装/盾/ビーム',o[q].map(v=>v.join('/')).join(' '))}

@@ -1,0 +1,30 @@
+// 地面に転がる岩と、斜面から突き出す岩の棚。一度だけ並べておき、近い塊だけを大きい順に描く
+import{PROPS}from'../../wgsl_world.js';import{COMMON}from'../../wgsl_common.js';import{rockMesh}from'./form.js';import{at}from'../track.js';import{rng,qnorm,smooth,sat,norm,cross,dot,sub,mul}from'../../math.js';
+import{K as KF}from'./plan.js';import{blocked}from'./site.js';import{cragSet,cragField,CRAGS}from'./crag.js';import CD from'./crag_data.js';
+const SH=COMMON+/*wgsl*/`struct Inst{a:vec4f,b:vec4f,c:vec4f,d:vec4f,e:vec4f,f:vec4f,g:vec4f};@group(1)@binding(0)var<storage,read> I:array<Inst>;@group(1)@binding(1)var<uniform> C:vec4u;
+@vertex fn vs(@location(0)p:vec3f,@builtin(instance_index)k:u32)->@builtin(position)vec4f{let M=I[k];let h=vec4f(p,1);return F.cas[C.x]*vec4f(vec3f(dot(M.a,h),dot(M.b,h),dot(M.c,h))-F.cam.xyz,1);}`;
+const KIND=4,LD=[[.040,.011],[.20,.062,.016]]; // 形の粗さを変える境目(大きさ÷距離)
+export class Boulders{constructor(R){this.R=R;this.g=R.g;this.ch=[]}
+ init(){const g=this.g,F=this.R.F,C=F.course,m=C.main,r=rng(4711),out=[];
+  // 形: 4種 × 細かい/粗い
+  const up=q=>({v:g.buf(q.v.byteLength,'vertex',q.v),i:g.buf(q.i.byteLength,'index',q.i),n:q.i.length});this.M=[];for(let k=0;k<KIND;k++)this.M.push([3,2,1].map(n=>up(rockMesh(131+k*17,126,[1,.62+.10*k,1.18-.08*k],n))));for(const L of cragSet())this.M.push(L.map(up));
+  const add=(L,x,z,s)=>{const y=F.height(x,z);if(s>2.6){/* 大きい石は、割れて角ばった形にする */const a=r()*6.2832,u=norm([r()*.5-.25,1,r()*.5-.25]),f0=[Math.cos(a),0,Math.sin(a)],f=norm(sub(f0,mul(u,dot(f0,u))));L.q??=r()*CRAGS|0;L.push([x,y-s*(.02+.12*r()),z,s,(L.q+(r()<.5?0:1))%CRAGS,cross(u,f),u,f])}else L.push([x,y-s*(.10+.30*r()),z,s])};
+  const chunk=(L,sun)=>{if(!L.length)return;const c={b:[],c:[0,0,0],R:0};let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const q of L)for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],q[a]);hi[a]=Math.max(hi[a],q[a])}const Z=L.reduce((a,q)=>Math.max(a,q[3]),12)*1.4;c.Z=Z;c.lo=lo.map(v=>v-Z);c.hi=hi.map(v=>v+Z);c.c=[0,1,2].map(a=>(lo[a]+hi[a])/2);c.R=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+Z;
+   const kd=(q,i)=>q.length<5?i%KIND:q[4]<0?L.q%KIND:KIND+q[4]%CRAGS;for(let k=0;k<KIND+CRAGS;k++){const B=L.filter((q,i)=>kd(q,i)===k).sort((a,b)=>b[3]-a[3]);if(B.length)c.b.push({k,o:out.length,n:B.length,s:B.map(q=>q[3])});for(const q of B)out.push(q)}this.ch.push(c)};
+  // 岩の棚は、ます目ごとに分け直してから塊にする(近い所だけを細かい形で描くため)
+  {const G=new Map();for(const q of cragField(CD).flat()){if(blocked(F,q[0],q[1],q[2],q[3]))continue;const z=q[3]<22?96:240,a=Math.floor(q[0]/z),b=Math.floor(q[2]/z),k=z+'_'+a+'_'+b,L=G.get(k)||G.set(k,[]).get(k);L.q??=Math.abs(a*7+b*13);if(q[4]>=0)q[4]=(L.q+(q[4]&1))%CRAGS;L.push(q)}for(const L of G.values())chunk(L)}
+  // 航路の両わき: 塊で転がる。採掘場と谷の足元は崩れた岩が多い
+  const DS=72,N=Math.floor((C.L+200)/DS);for(let i=-3;i<N;i++){const s=i*DS,o=at(m,Math.max(0,Math.min(C.L-1,s))),ex=Math.min(0,s)+Math.max(0,s-C.L+1),den=KF.rock(s);
+   for(const sd of[-1,1]){const L=[],n=Math.round(den*(26+r()*22)),cl=[r()*DS,o.w*(.45+r()*1.1)];for(let k=0;k<n;k++){const big=r(),z=big>.975?5+r()*r()*11:big>.88?1.9+r()*2.8:.35+r()*r()*1.6,q=r()<.55;let a=q?cl[0]+(r()+r()-1)*22:r()*DS,l=q?cl[1]+(r()+r()-1)*26:42+Math.pow(r(),1.5)*230;if(z<2.3){if(!q&&r()<.6)l=2+Math.pow(r(),.9)*70;if(l<2)l=2+r()*30}else if(l<43+z*1.6)l=43+z*1.6+r()*22;if(KF.busy(s+a,sd*l,z))continue;const e=s+a,p=at(m,Math.max(0,Math.min(C.L-1,e)));add(L,p.x+p.hx*ex-p.hz*sd*l,p.z+p.hz*ex+p.hx*sd*l,z)}chunk(L)}}
+  // 火口の底と縁の裾
+  const A=C.AC;for(let i=0;i<40;i++){const L=[],a0=i/40*6.2832;for(let k=0;k<34;k++){const a=a0+r()*.157,R=r()<.45?r()*150+365:470+r()*r()*260,z=r()>.95?3+r()*5:.5+r()*r()*2.2;add(L,A[0]+Math.cos(a)*R,A[2]+Math.sin(a)*R,z)}chunk(L)}
+  const D=new Float32Array(out.length*28);out.forEach(([x,y,z,s,k,a,b,c],i)=>{if(a){/* 岩の棚: 横を等高線に合わせる */const e=r()<.4?-s:s,o=i*28;D.set([a[0]*e,b[0]*s,c[0]*e,x,a[1]*e,b[1]*s,c[1]*e,y,a[2]*e,b[2]*s,c[2]*e,z],o);D.set([.86+r()*.28,r(),s,.48],o+24);return}const q=qnorm([r()-.5,(r()-.5)*4,r()-.5,r()-.5]),[X,Y,Z,W]=q,o=i*28,S=[s,s,s];D.set([(1-2*(Y*Y+Z*Z))*S[0],2*(X*Y-Z*W)*S[1],2*(X*Z+Y*W)*S[2],x,2*(X*Y+Z*W)*S[0],(1-2*(X*X+Z*Z))*S[1],2*(Y*Z-X*W)*S[2],y,2*(X*Z-Y*W)*S[0],2*(Y*Z+X*W)*S[1],(1-2*(X*X+Y*Y))*S[2],z],o);D.set([.82+r()*.36,r(),1,s>4.5?.45:.3],o+24)});
+  this.n=out.length;this.b=g.buf(D.byteLength,'storage',D)}
+ pipes(l0,V6,gt){const g=this.g,R=this.R,l=g.lay('r a a t t'),s=g.lay('r u');this.p=g.rend({label:'月の岩',code:R.sh('PROPS',PROPS),vs:'vsb',layouts:[l0,l],buffers:V6,targets:gt,depth:{},cull:'back'});this.B=g.bind(l,this.b,R.tA,R.tN,R.tJ,R.tJN);
+  this.ps=g.rend({label:'月の岩の影',code:SH,layouts:[l0,s],buffers:[{arrayStride:24,attributes:[{shaderLocation:0,offset:0,format:'float32x3'}]}],depth:{write:true,cmp:'less',bias:2,slope:1.8},cull:'none'});this.Bs=[0,1,2].map(i=>g.bind(s,this.b,g.buf(16,'uniform',new Uint32Array([i,0,0,0]))))}
+ begin(e,S){const c=this.cp=S.cam.p;this.V=[];for(const k of this.ch){const d=Math.hypot(k.c[0]-c[0],k.c[1]-c[1],k.c[2]-c[2]);if(d<(k.Z>30?3700:2600)+k.R)this.V.push([k,Math.max(1,d-k.R*.8)])}}
+ cnt(b,d,q){const t=d*q;let a=0,z=b.n;while(a<z){const m=a+z>>1;if(b.s[m]>t)a=m+1;else z=m}return a}
+ draw(p,lo,q,ok){let tri=0;for(const[c,d]of this.V){if(!ok(c))continue;for(const b of c.b){const n=this.cnt(b,d,q);if(!n)continue;/* 大きい順に並んでいるので、見かけの大きさの境目で切り、近い物だけを細かい形で描く */const V=LD[b.k<KIND?0:1];let o=0;for(let l=0;l<=V.length&&o<n;l++){const e=l<V.length?Math.min(n,this.cnt(b,d,V[l]*(1+lo))):n;if(e<=o)continue;const m=this.M[b.k][l];p.setVertexBuffer(0,m.v);p.setIndexBuffer(m.i,'uint32');p.drawIndexed(m.n,e-o,0,0,b.o+o);tri+=m.n/3*(e-o);o=e}}}return tri}
+ shadow(p,i,hit){p.setPipeline(this.ps);p.setBindGroup(1,this.Bs[i]);this.draw(p,i+1,[.004,.008,.014][i],c=>hit(c.lo,c.hi))}
+ gbuf(p,m){const ln=[1,-1].flatMap(e=>[0,1].map(a=>[m[3]+e*m[a],m[7]+e*m[4+a],m[11]+e*m[8+a],m[15]+e*m[12+a]])).map(q=>{const l=Math.hypot(q[0],q[1],q[2]);return q.map(v=>v/l)}),c=this.cp;p.setPipeline(this.p);p.setBindGroup(1,this.B);
+  this.R.stats.tri+=this.draw(p,0,.0016,k=>{const x=k.c[0]-c[0],y=k.c[1]-c[1],z=k.c[2]-c[2];return ln.every(q=>q[0]*x+q[1]*y+q[2]*z+q[3]>-k.R)})}}

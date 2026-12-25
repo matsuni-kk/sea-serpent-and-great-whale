@@ -1,0 +1,7 @@
+// 痛い物が、予告から何秒後に来るかを種類ごとに測る(約束6: 0.6秒以上)。STAGE=moon node src/stages/moon/予兆.mjs [腕前] [種]
+process.env.STAGE='moon';const{C,J,ST,layout}=await import('../../../tools/stage.mjs'),{Fight,LO}=await import('../../fight.js'),{Bot}=await import('../../bot.js'),{rng}=await import('../../math.js');
+const k=process.argv[2]||'下手',f=new Fight(C,J('corr.json'),J('range.json'),null,layout().obs,ST),r=rng(+(process.argv[3]||5));f.asp=16/9;f.reset(0,LO[0]);const b=new Bot(k,r),I={asp:16/9,x:0,y:0},L={},add=(n,v)=>(L[n]||=[]).push(v),Z=new Map(),ln=[0,0,0],P=new Map(),St=new Map();let t=0,heave=new Map();
+while(f.phase!=='over'&&f.phase!=='clear'&&f.play<260){f.shield=Math.max(f.shield,3);Object.assign(I,{fire:false,ms:false,roll:false,rh:false,sp:false},b.step(f,1/60));f.step(1/120,I);I.roll=false;f.step(1/120,I);t+=1/60*(f.ts??1);const G=f.g_;
+ const now=new Set();for(const z of G.Z){now.add(z.id);if(!Z.has(z.id))Z.set(z.id,{t,n:z.why||'砲撃'})}for(const[id,z]of Z)if(!now.has(id)&&!z.e){z.e=1;if(f.phase==='play')add(z.n,t-z.t)}
+ for(const e of f.ev)if(e.t==='rail')ln[e.ln]=t;for(const e of f.E){if(e.k==='pod'&&!P.has(e.id)&&e.ds>-9){P.set(e.id,1);add('貨物',t-ln[e.ln])}if(e.k==='mule'){if(e.wu>0&&!e.w0)e.w0=t;if(!e.wu)e.w0=0}if(e.k==='stone'){if(!St.has(e.id))St.set(e.id,{t,d:0});const q=St.get(e.id);if(!q.d&&e.q3&&e.q3[0]<8){q.d=1;add('投石(投げてから)',t-q.t)}}}f.ev.length=0}
+for(const[n,A]of Object.entries(L)){A.sort((a,b)=>a-b);console.log(n,A.length+'回','最短',A[0].toFixed(2)+'秒','中央',A[A.length>>1].toFixed(2)+'秒',A[0]>=.6?'○':'× 0.6秒未満')}

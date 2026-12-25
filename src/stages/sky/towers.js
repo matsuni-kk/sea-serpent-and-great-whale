@@ -1,0 +1,56 @@
+// 区域の主役になる大きな置き物: 集雷塔(390m)・灯りの輪(直径120m)・吊り橋(340m)・船着き場。飛ぶ範囲の外にだけ置き、当たり判定は持たない
+import{M,oct,both}from'./hull.js';import{rz}from'../../kit.js';import{add,mul,lerp}from'../../math.js';
+const C=Math.cos,S=Math.sin,TAU=6.28318;
+export function towers(put,{win,bag}){
+ const lamp=(K,p,s=.7)=>K.cb(p,[s,s,s],M.amber,.15);
+ // 気嚢(前後に長い)と、締める帯
+ const cell=(K,c,L,R,seg=18)=>{const w=t=>R*Math.pow(Math.sin(Math.PI*lerp(.01,.99,t)),.62),pr=[];for(let i=0;i<=14;i++)pr.push([lerp(-L,L,i/14),w(i/14)]);bag(K,pr,1.08,seg,c);for(const t of[.25,.5,.75])K.torus([c[0],c[1],c[2]+lerp(-L,L,t)],[0,0,1],w(t)*1.03,.26,M.steel,24,4)};
+ // 小屋。壁は広い板のまま残す。窓は2面だけで片側へ寄せる。扉・ひさし・灯り・配管・換気箱は、扉のある面の1か所へ集める。裏の1面は何も付けない
+ const room=(K,P,h0,h1,w,cx=0,cz=0,rows=1,dq)=>{const o=k=>oct(w*k,w*k,.3,cz,cx),r=K.r,H=h1-h0;K.loft([[h0,o(.72)],[h0+1.8,o(1)],[h1-1.3,o(1)],[h1,o(.88)]],P,(j,k)=>j===1?{min:Math.max(2.6,w*.42),max:Math.max(8,w*1.7,H*.8),skip:k%2?.10:.02}:{min:.8,max:2.6,skip:.12},1);
+  const q0=dq??(r()*4|0),side=q=>{const c=Math.round(C(q*1.5708)),s=Math.round(S(q*1.5708));return{n:[c,0,s],p:(u,y,d=.32)=>[cx+c*(w+d)-s*u,y,cz+s*(w+d)+c*u],T:p=>[c*p[0]-s*p[2],p[1],s*p[0]+c*p[2]]}};
+  {const A=side(q0+3),B=side(q0+1);for(let i=0;i<rows;i++){const y=h1-2.6-i*3.4;if(y<h0+2.4)break;win(K,A.p(-w*.66,y),A.p(w*[.42,.08,-.18][i%3],y),1.5,A.n);if(!i)win(K,B.p(w*.10,y),B.p(w*.66,y),1.5,B.n)}}
+  if(H>5){const A=side(q0),u=(r()<.5?-1:1)*w*lerp(.12,.36,r()),y=h0+1.9,g=u>0?-1:1;K.cb(A.p(u,y+1.5,.26),[.26,1.75,1.25],M.steel,.08,A.T);K.cb(A.p(u,y+1.4,.46),[.12,1.35,.86],M.dark,.03,A.T);K.cb(A.p(u,y+3.7,1.15),[1.25,.12,1.9],M.cop,.04,A.T);lamp(K,A.p(u,y+3.2,1.3),.42);
+   for(const[d,t]of[[1.75,1],[2.2,.72]])if(Math.abs(u+g*d)<w*.72){K.rod(A.p(u+g*d,h0+1,.5),A.p(u+g*d,lerp(h0,h1,t)-.8,.5),.17,M.cop,6);K.cb(A.p(u+g*d,lerp(h0,h1,t)-.8,.35),[.4,.3,.3],M.steel,.05,A.T)}
+   if(Math.abs(u+g*3.6)<w*.75){K.cb(A.p(u+g*3.6,y+1,.55),[.5,.85,.75],M.raw,.08,A.T);K.cb(A.p(u+g*3.6,y+2.6,.4),[.3,.4,.45],M.steel,.05,A.T)}}
+  // 屋根の上の細部も1つの角へ
+  const a=q0*1.5708+.8;K.cb([cx+C(a)*w*.5,h1+.7,cz+S(a)*w*.5],[w*.16,.8,w*.12],M.raw,.1);K.rod([cx+C(a)*w*.62,h1,cz+S(a)*w*.62],[cx+C(a)*w*.62,h1+w*.55,cz+S(a)*w*.62],.13,M.steel,5)};
+ // 荷の山: 大1・中2・小4〜6を寄せて積む
+ const pile=(K,x,y,z,s,a=0)=>{const r=K.r,c=C(a),q=S(a),T=p=>[c*p[0]-q*p[2],p[1],q*p[0]+c*p[2]],b=(u,h,w,sz,m)=>{const o=T([u*s,0,w*s]);K.cb([x+o[0],y+h*s,z+o[2]],sz.map(v=>v*s),m,.1,T)};b(0,1,0,[1.5,1,1.1],M.white);b(1.9,.6,.4,[.6,.6,.7],M.cop);b(.2,2.55,.1,[.8,.55,.7],M.steel);for(let i=0;i<4+r()*2;i++)b(-1.7-r()*.9,.3+(i>3?.55:0),lerp(-1.2,1.2,r()),[.3,.28,.36],[M.cop,M.steel,M.raw][i%3])};
+ // 壁の足場: 直しかけの板が3段
+ const scaf=(K,p,u,n,W,H,k)=>{const P=(i,y,d)=>add(add(add(p,mul(u,i)),[0,y,0]),mul(n,d));for(let i=0;i<=2;i++)for(const d of[.5,2.1])K.rod(P(i*W/2,0,d),P(i*W/2,H+(i===1?1.6:.4),d),.11,M.steel,4);for(let j=1;j<=k;j++){const y=H*j/k-(j===k?.3:0),e=j===k?.55:1;const F=[P(0,y,.5),P(W*e,y,.5),P(W*e,y,2.1),P(0,y,2.1)];K.face(F,M.cop,[[0,0],[W,0],[W,1.6],[0,1.6]],[0,1,0]);K.face([...F].reverse(),M.cop,[[0,0],[W,0],[W,1.6],[0,1.6]],[0,-1,0]);K.rod(P(0,y,2.1),P(W*e,y,2.1),.09,M.steel,4);K.rod(P(0,y+1.1,2.1),P(W*e,y+1.1,2.1),.07,M.steel,4)}K.rod(P(0,0,2.1),P(W/2,H*.6,2.1),.08,M.steel,4)};
+ // ---- 集雷塔: 骨組みの塔に、銅線の輪を4段。頂の針へ雷が落ちる ----
+ put('k_spire',81,K=>{const P={m:M.ship,g:.14,h:.26,b:.14,min:2,max:5.6};K.truss([0,-300,0],[0,-60,0],16,13,.045);K.truss([0,-62,0],[0,26,0],9.6,8,.055);
+  for(let i=0;i<4;i++){const a=i*1.5708+.785,p=(q,y)=>[C(a)*q,y,S(a)*q];K.rod(p(30,-150),p(7,-62),.8,M.steel,6);K.rod(p(30,-150),p(10,-236),.8,M.steel,6);K.cb(p(30,-150),[1.6,2.6,1.6],M.ship,.2);lamp(K,p(30,-146.4),.9);K.insul(p(30,-153),p(30,-172),6,1.5)}
+  room(K,P,-54,-37,13.5,0,0,4);room(K,P,-21,-11,10.4,0,0,2);K.torus([0,-37.2,0],[0,1,0],16.5,.16,M.steel,32,4);K.torus([0,-35.4,0],[0,1,0],16.5,.12,M.steel,32,4);for(let i=0;i<16;i++){const a=i/16*TAU;K.rod([C(a)*13,-37.4,S(a)*13],[C(a)*16.5,-37.2,S(a)*16.5],.14,M.steel,4);if(i%4===0)lamp(K,[C(a)*16.8,-34.6,S(a)*16.8],.6)}
+  for(const[y,R,q,n]of[[-29,23,2.3,6],[-3,18.5,2.0,6],[13,14,1.6,5],[27,10,1.3,5]]){K.torus([0,y,0],[0,1,0],R,q,M.coil,48,9);for(let i=0;i<n;i++){const a=i/n*TAU+y;K.insul([C(a)*4.6,y,S(a)*4.6],[C(a)*(R-q*1.05),y,S(a)*(R-q*1.05)],Math.round(R/4),1.15,0);K.cb([C(a)*R,y,S(a)*R],[q*.55,q*1.25,q*1.25],M.raw,.1,p=>{const c=C(a),s=S(a);return[p[0]*c-p[2]*s,p[1],p[0]*s+p[2]*c]})}}
+  K.loft([[24,oct(6.4,6.4,.3)],[31,oct(5.2,5.2,.3)],[34,oct(2.8,2.8,.3)]],P,undefined,1);K.insul([0,34,0],[0,62,0],9,2.9);K.rod([0,62,0],[0,88,0],.42,M.cop,8);for(let i=0;i<4;i++){const a=i*1.5708;K.insul([C(a)*6,30,S(a)*6],[C(a)*19,47,S(a)*19],6,1.35)}
+  both(e=>{cell(K,[e*24,-104,0],32,12.5);K.truss([e*5,-86,0],[e*22,-92,0],2.6,6,.09)});for(const y of[-286,-238,-232,-152,-146,-96,-64,-59,-34,-9,-5,19])for(const[x,z]of y%4?[[1,1]]:[[1,1],[-1,-1]]){const w=y<-62?8.4:5.2;lamp(K,[x*w,y,z*w],.62)}K.loft([[-158,oct(9.4,9.4,.3)],[-150,oct(9.4,9.4,.3)]],{...P,min:3.4,max:12,skip:.03},undefined,1);pile(K,4,-36.9,14,.8,.4);lamp(K,[0,89,0],.9)});
+ // ---- 灯りの輪: 骨組みの輪の内側に銅線を2本。くぐって飛ぶ ----
+ put('k_gate',83,K=>{const R=60,P={m:M.ship,g:.14,h:.26,b:.14,min:1.8,max:5},at=(a,q,z=0)=>[C(a)*q,S(a)*q,z];for(let i=0;i<24;i++)K.truss(at(i/24*TAU,R),at((i+1)/24*TAU,R),5.6,2,.075);
+  for(const z of[-4.6,4.6])K.torus([0,0,z],[0,0,1],R-5,1.05,M.coil,84,8);const box=(a,q,w,h,L)=>{const f=k=>oct(w*k,h*k,.3).map(([x,y])=>{const X=q+x;return[X*C(a)-y*S(a),X*S(a)+y*C(a)]});K.loft([[-L,f(.66)],[-L*.72,f(1)],[L*.72,f(1)],[L,f(.66)]],P)};
+  for(let i=0;i<12;i++){const a=(i+.5)/12*TAU;box(a,R+.8,4.4,i%3?4.2:7.2,8.4);for(const z of[-6.4,6.4])lamp(K,at(a,R-5.6,z),.95);K.insul(at(a,R+4.6),at(a,R+(i%3?9:19)),i%3?3:7,1.6)}
+  for(let i=0;i<12;i++)for(const j of i%3?[0]:[-1,0,1])for(const e of[-1,1])lamp(K,at((i+.5)/12*TAU+e*(.155+j*.028),R-3.4,0),i%3?.34:.5);
+  both(e=>{for(const y of[-25,25]){cell(K,[e*(R+19),y,0],25,12);K.truss([e*(R-2),y*.55,0],[e*(R+10),y*.8,0],2.4,5,.09)}room(K,P,-6.5,6.5,6.2,e*(R+10.5),0,3)})});
+ // ---- 吊り橋: 2本の塔と4つの気嚢で浮く。下をくぐる ----
+ put('k_bridge',85,K=>{const P={m:M.white,g:.12,h:.2,b:.12,min:1.8,max:5.4},H=56,X=82,L=176;both(e=>K.truss([-L,0,e*8.4],[L,0,e*8.4],5.6,40,.07));const D=[];for(let i=0;i<=8;i++)D.push([lerp(-L,L,i/8),oct(10,.9,.3,-3.9)]);K.loft(D,P,undefined,0);
+  for(let x=-L+5;x<L;x+=11){K.cb([x,-5.6,0],[.55,.7,10.5],M.steel,.05);const z=(Math.round(x/11)&1?1:-1)*7.4;K.rod([x,-6,z],[x,-8.4,z],.12,M.steel,4);if(Math.min(Math.abs(Math.abs(x)-X),Math.abs(x))<20)lamp(K,[x,-9.1,z],.75)}
+  const cab=x=>{const u=Math.abs(x);return u<X?2+(H-2)*(u/X)**2:H*(1-(u-X)/(L-X))**1.35+2};for(const e of[-1,1]){let p=null;for(let x=-L;x<=L+.1;x+=8){const q=[x,cab(x),e*8.4];if(p)K.rod(p,q,.42,M.steel,5);p=q;if((x+L)%16===0&&q[1]>4)K.rod([x,2.6,e*8.4],q,.13,M.steel,4)}}
+  both(e=>{const x=e*X;for(const z of[-8.4,8.4])K.truss([x,-16,z],[x,H+4,z],4.4,14,.08);for(const y of[18,38,H+2])K.truss([x,y,-8.4],[x,y,8.4],3,5,.09);room(K,P,-20,-11,8.2,x,0,2);cell(K,[x-15,H+22,0],40,14.5);cell(K,[x+15,H+22,0],40,14.5);both(q=>K.rod([x+q*9,H+10,0],[x,H+3,q*8.4],.4,M.steel,5));lamp(K,[x,H+7,0],1.1);cell(K,[e*(L-6),-19,0],26,11);if(e>0){room(K,{...P,min:3,max:12},3,19,8.2,132,0,3,1);room(K,{...P,m:M.ship},3,10,4.6,146,-2,1,3)}else room(K,P,3,10,5.4,-150,1,1,1)});scaf(K,[-128,1,-8],[1,0,0],[0,0,1],14,8,2);for(const[x,z,a]of[[112,-4,.3],[107,3,1.4],[-136,4,.8]])pile(K,x,1,z,1.1,a);
+  // 渡した旗。風でなびく形のまま
+  for(let i=0;i<26;i++){if(i%9>5)continue;const x=lerp(-X+5,X-5,i/25),y=cab(x)-.4,z=(i&1?1:-1)*8.4;for(const s of[1,-1]){const F=[[x-1.6,y,z],[x+1.6,y,z],[x+.5,y-4.6,z+1.2],[x-.3,y-4.4,z+1.1]];K.face(s>0?F:[...F].reverse(),i%3?M.amber:M.cloth,[[0,0],[3,0],[2,4],[1,4]],[0,0,s])}}});
+ // ---- 船着き場: 甲板・小屋・起重機・桟橋 ----
+ put('k_dock',87,(K,r)=>{const P={m:M.white,g:.12,h:.2,b:.12,min:1.6,max:5},Q={...P,m:M.ship};K.loft([[-9,oct(13,34,.3)],[-5,oct(19,41,.3)],[0,oct(19,41,.3)]],P,undefined,1);both(e=>{for(const z of[-22,22])cell(K,[e*14,-22,z],20,10.5);for(let z=-36;z<=36;z+=9)K.rod([e*19.2,0,z],[e*19.2,2.4,z],.12,M.steel,4);for(const z of e>0?[-19,-13,3,9]:[-38,-35,27,34,37])lamp(K,[e*19.2,1.4,z],.55);K.rod([e*19.2,2.3,-38],[e*19.2,2.3,38],.10,M.steel,4)});
+  {const W={...P,min:3.4,max:14,skip:.02};room(K,W,0,17,11,-6.5,-24,3,1);room(K,Q,0,9,5.2,9.6,-31,1,0);room(K,Q,0,30,4.8,11.5,-12,5,1);room(K,W,0,7,4.2,-13,3,1,0);K.cb([-6.5,18.6,-24],[4.6,1.3,6.4],M.ship,.3);K.lathe([-12,17,-29],[0,1,0],[[0,2.1],[4.4,2.1],[4.8,2.7],[5.6,2.7],[5.6,0]],M.cop,16)}
+  scaf(K,[-14.5,0,-12.8],[1,0,0],[0,0,1],9,13,3);K.truss([11.5,30,-12],[11.5,58,-12],2.6,8,.08);K.torus([11.5,46,-12],[0,1,0],5,.6,M.coil,24,6);lamp(K,[11.5,59,-12],1.1);K.rod([11.5,44,-12],[-6.5,19.4,-24],.09,M.steel,4);K.rod([11.5,44,-12],[-11,42,31],.09,M.steel,4);
+  K.truss([-11,0,31],[-11,30,31],4,8,.08);K.truss([14,31,31],[-58,31,31],3.4,18,.08);K.rod([-11,42,31],[-56,32.6,31],.16,M.steel,4);K.rod([-11,42,31],[12,32.6,31],.16,M.steel,4);K.truss([-11,30,31],[-11,42,31],2,4,.1);K.rod([-49,29,31],[-49,6,31],.12,M.steel,4);K.cb([-49,2,31],[3.4,3.4,4.6],M.cop,.2);lamp(K,[-58,30,31],.8);
+  for(const z of[-16,6]){K.truss([18,-3,z],[58,-3,z],3.6,11,.08);K.cb([38,-.8,z],[20,.3,2.4],M.steel,.05);for(const x of z<0?[21,53,57]:[21,36,57])lamp(K,[x,.6,z+2.4],.5);K.insul([59,-3,z],[70,-3,z],4,1.1)}
+  for(const[x,z,k,a]of[[-3,29,1.25,.2],[2,34,.9,1.3],[13,-3,1,.1],[14,11,1.15,1.6],[-1,-10,.8,.7]])pile(K,x,0,z,k,a)});
+ // ---- 浮き灯台: 丸い広場に縞の塔。放射の桟橋に小さな気球が係留される ----
+ put('k_light',89,K=>{const P={m:M.white,g:.12,h:.2,b:.12,min:1.6,max:5},Q={...P,m:M.ship},T=[0,1,0];K.lathe([0,-4,0],T,[[-7,6],[-5,17],[-1,24],[0,25.4],[2.6,25.4],[3.2,24.4],[3.2,0]],M.white,36);K.torus([0,-3.4,0],T,25.6,.8,M.cop,44,6);
+  {const Y=[0,15,20,39,43,57,62],w=t=>lerp(8.6,5.0,t/62);for(let i=0;i<6;i++)K.loft([[Y[i],oct(w(Y[i]),w(Y[i]),.42)],[Y[i+1],oct(w(Y[i+1]),w(Y[i+1]),.42)]],i&1?{...Q,m:M.cop,min:1,max:3.4}:{...P,min:3.4,max:13,skip:.02},undefined,1);
+   [[9,0],[12.6,0],[25,0],[28.4,1],[33,1],[47,1],[50.4,2],[54,2]].forEach(([y,q])=>{const k=w(y)+.45,c=Math.round(C(q*1.5708)),z=Math.round(S(q*1.5708));win(K,[c*k+z*1.6,y,z*k-c*1.6],[c*k-z*1.6,y,z*k+c*1.6],1.5,[c,0,z])});room(K,P,3,9,4.4,0,10.6,1,1);scaf(K,[-8.4,3,-9.4],[1,0,0],[0,0,-1],8,19,4)}
+  K.lathe([0,62,0],T,[[0,8.6],[1.2,8.6],[1.2,5]],M.steel,24);for(let i=0;i<8;i++){const a=i/8*TAU;K.rod([C(a)*5,63,S(a)*5],[C(a)*5,71,S(a)*5],.3,M.steel,5)}K.lathe([0,63.4,0],T,[[0,3.4],[3,4],[6,3.2],[7,0]],M.amber,18);K.lathe([0,71,0],T,[[0,6.6],[1.6,5.4],[5,1.6],[8,.4],[13,0]],M.cop,20);
+  [[.3,58,9,1],[1.28,42,0],[2.5,66,16],[3.35,36,0],[4.5,60,7,1],[5.5,46,0]].forEach(([a,L,h,big],i)=>{const p=(q,y)=>[C(a)*q,y,S(a)*q];cell(K,p(17,-19),16,8.6,14);K.truss(p(25,-3),p(L,-3),3,Math.round((L-25)/3.7),.08);K.insul(p(L+1,-3),p(L+10,-3),4,1.1);for(const q of h?[28,31,L-3,L]:[28,L])lamp(K,p(q,-.6),.5);
+   if(!h){cell(K,p(L-2,22),15,6.6,14);for(const e of[-6,6])K.rod(add(p(L-2,15.6),[0,0,e]),p(L-2,-2),.14,M.steel,4);K.loft([[-6,oct(1.6,1.2,.3,13.6,C(a)*(L-2))],[6,oct(1.6,1.2,.3,13.6,C(a)*(L-2))]].map(([z,q])=>[z+S(a)*(L-2),q]),{...P,min:1,max:3})}else{room(K,big?{...P,min:3,max:12}:Q,0,h,big?6:4,C(a)*17,S(a)*17,h>12?3:1);pile(K,C(a+.42)*20,2.6,S(a+.42)*20,.9,a)}});
+  for(const a of[.1,.2,1.2,1.36,2.4,2.62,4.4,4.62,5.44])lamp(K,[C(a)*24.6,3.6,S(a)*24.6],.5)});
+}

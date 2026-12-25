@@ -1,0 +1,4 @@
+import{buildCourse}from'../src/course.js';import{makeField}from'../src/density.js';import{plan,genVoxel,genFar}from'../src/worldgen.js';
+const F=makeField(buildCourse()),P=plan(F);console.log('vox',P.vox.length,'far',P.far.length);let t=performance.now(),nv=0,ni=0,n=0;const T=[];const pick=P.vox.filter((_,i)=>i%9==0);
+for(const v of pick){const m=genVoxel(F,v.a,v.b,T);if(m){nv+=m.v.length/4;ni+=m.i.length/3;n++}}let e=performance.now()-t;console.log('sample',pick.length,'hit',n,'ms',e|0,'→ total ms(1thr)',e*9|0,'verts',nv*9,'tris',ni*9,'trees',T.length/4*9);
+t=performance.now();nv=ni=0;const T2=[];const pf=P.far.filter((_,i)=>i%5==0);for(const f of pf){const m=genFar(F,f,P.set,T2);if(m){nv+=m.v.length/4;ni+=m.i.length/3}}e=performance.now()-t;console.log('far ms',e*5|0,'tris',ni*5,'trees',T2.length/4*5);

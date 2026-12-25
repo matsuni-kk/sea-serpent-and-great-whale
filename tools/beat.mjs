@@ -1,0 +1,8 @@
+// 道中の出来事を時間順に数える: 画面内の敵の数・画面上の大きさ・何もない時間・見る方向
+const N=process.argv[2];const{buildCourse}=await import(N+'/src/course.js'),{Fight,LO}=await import(N+'/src/fight.js'),{Bot}=await import(N+'/src/bot.js'),{rng}=await import(N+'/src/math.js');import fs from'fs';
+let OB=[];try{const{makeLayout}=await import(N+'/src/layout.js'),{roadObs}=await import(N+'/src/road.js');OB=roadObs(makeLayout((await import(N+'/src/course.js')).buildCourse()))}catch{}
+const J=n=>JSON.parse(fs.readFileSync(N+'/assets/'+n)),C=buildCourse(),f=new Fight(C,J('corr.json'),J('range.json'),null,OB);
+for(const kind of['普通','無操作']){const r=rng(3);f.asp=16/9;f.reset(0,LO[0]);const b=new Bot('普通',r),I={asp:16/9,x:0,y:0};let t=0,emp=0,maxE=0,cur=0,sz=[],pos=[],zones={},took=0,near=0;const cnt={};
+while(!f.S&&t<140){const dt=1/60;t+=dt;Object.assign(I,{fire:false,ms:false,roll:false,rh:false,sp:false});if(kind==='普通')Object.assign(I,b.step(f,dt));f.shield=6;const tk=f.took;f.step(dt,I);took+=f.took-tk;f.ev.length=0;let n=0;for(const e of f.targets()){if(e.m==='fix')continue;const s=f.proj(e.p);if(!s||Math.abs(s[0])>1||Math.abs(s[1])>1)continue;n++;if((t*60|0)%15===0){sz.push(e.rad/(s[2]*s[3])*540*2);pos.push(Math.hypot(s[0]*1.78,s[1]));if(s[2]<90)near++}}
+ if(!n){cur+=dt;emp+=dt}else{maxE=Math.max(maxE,cur);cur=0}}
+const q=(a,p)=>[...a].sort((x,y)=>x-y)[a.length*p|0]?.toFixed(2);console.log(kind,'道中',t.toFixed(0)+'秒 敵が画面にいない',emp.toFixed(0)+'秒 最長',maxE.toFixed(1),'敵の大きさpx(10/50/90%)',q(sz,.1),q(sz,.5),q(sz,.9),'中心からの距離(50/90)',q(pos,.5),q(pos,.9),'90mより近い',(near/sz.length*100).toFixed(0)+'%','撃墜',f.kills,'被弾',took,'点',f.score)}

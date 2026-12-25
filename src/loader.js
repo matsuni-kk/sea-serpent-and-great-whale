@@ -1,0 +1,8 @@
+// 地形をワーカー群で並列生成する
+import{plan}from'./worldgen.js';
+// 面ごとの地図は field.map={box:[x,z,幅,奥行],w:横の点数}。false なら地図を作らない。地形がない面は field.vox=false
+export async function buildWorld(field,prog,id='sea'){if(field.vox===false&&field.map===false){prog(1);return{chunks:[],trees:new Float32Array(4),map:new Float32Array(64),mw:8,mh:8,box:[-1e6,-1e6,2e6,2e6]}}const P=field.vox===false?{vox:[],far:[]}:plan(field),n=Math.max(2,Math.min(9,(navigator.hardwareConcurrency||8)-1)),box=field.map?field.map.box.slice():[-3200,0,30400,0],b=field.box;if(!field.map){box[1]=b[1]-3200;box[3]=b[3]-b[1]+6400}const mw=field.map?.w||1900,mh=Math.round(mw*box[3]/box[2]),map=new Float32Array(mw*mh);
+ const jobs=[];for(const v of P.vox){jobs.push({...v,vx:4});jobs.push({...v,vx:8})}for(const f of P.far)jobs.push(f);const R=Math.ceil(mh/36);for(let k=0;k<mh;k+=R)jobs.push({t:2,box,W:mw,H:mh,k0:k,k1:Math.min(mh,k+R)});jobs.sort((a,b)=>(a.vx===4?0:1)-(b.vx===4?0:1));
+ const chunks=[],T=[];let next=0,done=0;
+ await new Promise((ok,ng)=>{for(let w=0;w<n;w++){const W=new Worker(new URL('./worldgen.worker.js?stage='+id,import.meta.url),{type:'module'});const go=()=>{if(next<jobs.length){const id=next++;W.postMessage({...jobs[id],id})}else W.terminate()};W.onerror=e=>ng(Error('地形生成に失敗: '+e.message));W.onmessage=e=>{const r=e.data;if(r.t===2)map.set(r.m,r.k0*mw);else{if(r.m)chunks.push(r.m);if(r.T.length)T.push(r.T)}done++;prog(done/jobs.length);if(done===jobs.length)ok();go()};go()}});
+ let L=0;for(const t of T)L+=t.length;const trees=new Float32Array(Math.max(4,L));let o=0;for(const t of T){trees.set(t,o);o+=t.length}return{chunks,trees,map,mw,mh,box}}

@@ -1,0 +1,4 @@
+// 面の向きと法線が一致するか(裏返りの検出)。1つでも過半が逆なら非0で終わる。
+import{buildCourse}from'../src/course.js';import{makeField}from'../src/density.js';import{plan,genVoxel,genFar}from'../src/worldgen.js';
+const F=makeField(buildCourse()),P=plan(F);let bad=0;const chk=(m,n)=>{if(!m)return;let ok=0,ng=0;const b=new Int8Array(m.v.buffer);for(let i=0;i<m.i.length;i+=3){const p=k=>{const o=m.i[i+k]*4;return[m.v[o],m.v[o+1],m.v[o+2]]},A=p(0),B=p(1),C=p(2),u=B.map((v,k)=>v-A[k]),w=C.map((v,k)=>v-A[k]),c=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],o=m.i[i]*16+12;(c[0]*b[o]+c[1]*b[o+1]+c[2]*b[o+2]>=0?ok++:ng++)}if(ng>ok*.1){bad++;console.log('NG',n,ok,ng)}else console.log('ok',n,ok,ng)};
+for(const i of[40,120,200])chk(genVoxel(F,P.vox[i].a,P.vox[i].b,null,4),'近景'+i);for(const i of[30,60])chk(genFar(F,P.far[i],P.set,null),'遠景'+i);process.exit(bad?1:0)
