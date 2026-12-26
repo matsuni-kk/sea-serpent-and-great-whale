@@ -57,7 +57,7 @@ export default{id:'space',big:{flagship:{det:.3,col:0,sw:[330,800]},space_sail:{
   for(const b of f.B)if(b.hp>0){const d=norm(sub(cam.p,b.p)),D=dist(b.p,cam.p),z=clamp(D/180,.32,2.3)*sat(b.t*7);put('s_bolt',mad(b.p,d,Math.min(3.6*z,D*.3)),qlook(d,0),z,[1,9,0,0],'bl'+b.id)}
   // 置き物
   SCN||=scene();for(const o of SCN.L)if(dist(o.p,cam.p)<o.far*1)put(o.k,o.p,o.q,o.s,[1,.3,.1+.5*(.5+.5*Math.sin(time*2.2+o.p[0]*.01)),0]);
-  habDraw(fx,time,dt,cam);shower(f,fx,time);wreckDraw(f,fx,C.main,time,dt,cam);if(!g.sh||g.sh.t<.05)flagReset();flagDraw(f,cx);
+  habDraw(fx,time,dt,cam);shower(f,fx,time);wreckDraw(f,fx,C.main,time,dt,cam);if(!g.sh||g.sh.t<.05)flagReset();flagDraw(f,cx,put);
   SCN.TUG.forEach(([s,a,v,sp,z],i)=>{const S0=s+sp*(time%600)*.35,h=at(SCN.m,S0),p=place(SCN.m,S0,a,v+4*Math.sin(time*.3+i));if(dist(p,cam.p)>3600)return;const d=norm([h.hx,.03*Math.sin(time*.4+i),h.hz]),q=qlook(d,.05*Math.sin(time*.27+i*2));put('s_tug',p,q,z,[1,i*.21,.4,0],'tug'+i);for(const x of[-4,0,4])if(dt>0)fx.p(8,add(p,mul(qrot(q,[x,0,54]),z)),Z,.022,4.4*z,0,[.72,.86,1],7)});
   if(dt>0)for(const p of SCN.pods){if(dist(p.c,cam.p)>1500)continue;const a=p.a+time*p.w,q=add(p.c,add(mul(p.u,Math.cos(a)*p.R),mul(p.v,Math.sin(a)*p.R*.6)));fx.p(8,q,Z,.022,1.5,0,[1,.86,.66],Math.sin(time*5+p.a*9)>.2?12:4)}
   // 光の粒: 日なただけを流れる。粒の無い所が影
@@ -83,8 +83,8 @@ export default{id:'space',big:{flagship:{det:.3,col:0,sw:[330,800]},space_sail:{
   case'gunfire':{flagGun(e.i);const v=mul(f.f,f.vs||0),d=norm(sub(f.p,e.p));fx.p(8,e.p,v,.07,22,.5,[1,.62,.30],22);fx.sparks(mad(e.p,d,8),7,d,120,HOT,60);fx.light(e.p,[9000,4200,1500],120,.12);break}
   case'launch':for(let i=0;i<5;i++)fx.p(8,add(e.p,mul(sph(),8)),mul(f.f,f.vs||0),.12,14,.5,HOT,6);break;
   case'part':{const v=mul(f.f,(f.vs||0)*.9),big=e.k==='cannon'?1.6:1;fx.X.boom(e.p,1.35*big,v,{air:1,den:.45,L:.6});for(let i=0;i<5;i++)fx.X.at(.07+i*.11,()=>fx.X.boom(add(mad(e.p,v,.07+i*.11),mul(sph(),16*big)),.45+R_()*.5,v,{air:1,few:1,den:.35,L:.45}));plates(fx,e.p,v,26,1.5,110);fx.sparks(e.p,60,norm([S(),.7,S()]),150,GOLD,60);fx.shock(e.p,190*big,.5,1.3);sh(.95);break}
-  case'blow':{const v=mul(f.f,(f.vs||0)*.8);fx.X.boom(e.p,1.1*e.k,v,{air:1,few:1});if(R_()<.5)plates(fx,e.p,v,9,1.4,80);sh(.4);break}
-  case'break':{const v=mul(f.f,(f.vs||0)*.8);for(let i=0;i<12;i++)fx.X.at(i*.07,()=>fx.X.boom(add(mad(e.p,v,i*.07),mul(sph(),46)),1.8+R_()*1.5,v,{air:1}));plates(fx,e.p,v,90,2.2,150);fx.shock(e.p,560,.9,1.8);fx.sparks(e.p,120,[0,1,0],210,GOLD,70);gd.fl=Math.max(gd.fl,.22);sh(1);break}
+  case'blow':{const v=mul(f.f,(f.vs||0)*.8);fx.X.boom(e.p,1.1*e.k,v,{air:1,few:1,den:.6,L:.6});if(R_()<.5)plates(fx,e.p,v,9,1.4,80);sh(.4);break}
+  case'break':{const v=mul(f.f,(f.vs||0)*.8);for(let i=0;i<6;i++)fx.X.at(i*.09,()=>fx.X.boom(add(mad(e.p,v,i*.09),mul(sph(),34)),.7+R_()*.7,v,{air:1,den:.5,L:.55}));plates(fx,e.p,v,90,2.2,150);fx.shock(e.p,560,.9,1.8);fx.sparks(e.p,120,[0,1,0],210,GOLD,70);gd.fl=Math.max(gd.fl,.22);sh(1);break}
   case'turn':sh(.5);break;
   case'wake':fx.p(8,e.p,Z,.10,16,.4,AMB,6);break}},
  // 効果音。既にある合成の音を重ねる

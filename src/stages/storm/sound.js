@@ -1,8 +1,10 @@
 // 嵐の海の効果音。海・砲・船体の音は自作(snd.js)、爆発と予告の輪郭は共通の素材を重ねる
 import{one,now}from'./snd.js';import{mobs}from'./mobs_look.js';
 const MB=mobs({});
+// 自作の低い音だけでは、こもって軽く聞こえる。砲口の破裂と鉄のきしみを上に重ねる(自作の音の準備中も無音にならない)
+const TOP={gun:[['launch',.95,-3],['impact',.7,-4]],groan:[['debris_metal',.55,-5]],bell:[['debris_metal',.9,-12]]};
 const R=Math.random;
-export function sound(e,au){const r=.94+R()*.12,p=e.p,g=now.f?.g_,sh=g&&g.hid>0?900:18000,o=(k,q,a)=>one(au,k,q,a);if(MB.sound(e,au,o))return true;switch(e.t){
+export function sound(e,au){const r=.94+R()*.12,p=e.p,g=now.f?.g_,sh=g&&g.hid>0?900:18000,o=(k,q,a)=>{for(const[c,x,y]of TOP[k]||[])au.f(c,q,{rate:x*Math.sqrt(a.rate||1),g:y+(a.g||0)-(a.lp<2e3?10:0),near:a.near,delay:a.delay||0});return one(au,k,q,a)};if(MB.sound(e,au,o))return true;switch(e.t){
  // 痛い物の前ぶれ: 0.6秒以上前。一斉射は低く二度、巡航弾は高く一度
  case'aimS':au.f('warn_wall',null,{rate:.82,g:2});au.f('warn_brake',p,{rate:.62,g:0,near:.2,delay:.42});return true;
  case'samwarn':au.f('warn_pull',p,{rate:1.35,g:2,near:.4});return true;

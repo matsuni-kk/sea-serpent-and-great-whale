@@ -13,18 +13,20 @@ struct VO{@builtin(position)p:vec4f,@location(0)w:vec3f,@location(1)@interpolate
  let d=textureLoad(tD,vec2i(i.p.xy),0);let zs=select(1e9,F.fx2.x/max(d,1e-9),d>0.)/max(dot(dir,F.cf.xyz),.1);
  // 軸を含む円柱と視線の交わる区間だけを積分する
  let da=dot(dir,f);let oa=dot(-i.o,f);let dp=dir-f*da;let op=-i.o-f*oa;let RM=W*(2.6+.8*fl);let A=max(dot(dp,dp),1e-6);let Bq=dot(op,dp);let C=dot(op,op)-RM*RM;let D=Bq*Bq-A*C;if(D<=0.){discard;}let sq=sqrt(D);var t0=(-Bq-sq)/A;var t1=(-Bq+sq)/A;let ia=select(1/da,1e6,abs(da)<1e-6);let za=(.3-oa)*ia;let zb=(-L_-oa)*ia;t0=max(max(t0,min(za,zb)),.1);t1=min(min(t1,max(za,zb)),zs);if(t1<=t0){discard;}
- let N=28;let dt=(t1-t0)/f32(N);var c=vec3f(0);let j=ign(i.p.xy);let hot=mix(col,vec3f(1.),.20);let axis=.26+.74*sqrt(max(1-da*da,0.));
+ let N=28;let dt=(t1-t0)/f32(N);var c=vec3f(0);let j=ign(i.p.xy);let mc=max(col.r,max(col.g,col.b));let hue=col/max(mc,1e-4);let deep=pow(hue,vec3f(1.55))*mc;let hot=mix(hue,vec3f(1.),.62)*mc;let axis=.34+.66*sqrt(max(1-da*da,0.));
  for(var k=0;k<N;k++){let p=dir*(t0+(f32(k)+j)*dt)-i.o;let z=-dot(p,f);let q=p+f*z;let R=length(q);let x=sat(z/L_);let qx=dot(q,r);let qy=dot(q,u);
-  let n=textureSampleLevel(tVol,sR,vec3f(qx*.30+i.b.z*.3,qy*.30,z*.040-T*3.6),0.);let n2=textureSampleLevel(tVol,sR,vec3f(qx*.8,qy*.8+i.b.z*.2,z*.10-T*6.5),0.);
-  let ph=fract(z/cell+.02);let cy=abs(2*ph-1);let amp=dm*exp(-x*2.6);let rr=W*(1-.16*amp*cy+.10*amp)*(1+.55*x)*(1-.72*x*x*x)*(1+(n.r-.5)*tur*(.3+1.6*x));let e=exp(-pow(R/rr,2.)*2.1);let fall=pow(1-x,1.35);
-  // 鞘は縁ほど段階の色、内側ほど白い
-  let flow=.55+.9*n2.g;c+=dt*mix(col,hot,sat(e*e*.42*(1-x)))*e*fall*flow*(.72+core*.17);
-  // 衝撃波の菱形: 細く締まって円盤で光り、次の区画へ開く
-  let sr=rr*(.10+.50*cy*cy);let di=exp(-pow(R/sr,2.)*1.7)*(.18+1.35*exp(-pow(min(ph,1-ph)*7.5,2.)))*exp(-x*2.3)*dm;c+=dt*mix(col,vec3f(1.),.24+.40*exp(-pow(R/(sr*.45),2.)))*di*core*3.7;
+  let n=textureSampleLevel(tVol,sR,vec3f(qx*.34+i.b.z*.3,qy*.34,z*.026-T*4.4),0.);let n2=textureSampleLevel(tVol,sR,vec3f(qx*.95,qy*.95+i.b.z*.2,z*.060-T*8.5),0.);let nn=(n.r-.5)*1.25+(n2.g-.5)*.85;
+  // 外の炎: 根元は噴射口いっぱい、先は細い筋に裂けて消える。明るさは細かい流れの筋でむらになる
+  let rr=W*(1.04+.34*x)*(1-.55*x*x);let e=R/rr+nn*tur*(.16+1.25*x);let tear=smoothstep(1.02,.50,x*1.06+(n.g-.52)*1.5*x);let sh=smoothstep(1.22,.30,e)*tear;let st=.35+1.5*smoothstep(.36,.74,n2.r*.6+n.b*.4);
+  c+=dt*mix(deep,hue*mc,sat(1-e*1.1)*(1-x)*.8)*sh*st*(1.10-.40*x)*(1.05+core*.34);
+  // 中の炎: 噴射口から先へ細くなる、白い針
+  let zi=z/(L_*.50);if(zi<1.){let ri=W*.60*pow(1-zi,1.05);let ie=R/max(ri,.001)+(n2.r-.5)*.34*(.3+zi);let inn=smoothstep(1.06,.52,ie);c+=dt*mix(hue*mc,vec3f(mc),.80*pow(1-zi,1.6))*inn*(1.9+core*1.8)*(1-.35*zi);}
+  // 衝撃波の円盤は噴射口に近い3つだけ。離れるほど間が詰まり、弱くなる
+  let ph=z/cell*(1+.09*z/cell);let id=floor(ph+.5);if(id>.5&&id<3.5){let dz=(ph-id)*cell/(W*.60);let w=W*(.34-.06*id);c+=dt*mix(hot,vec3f(mc),.7)*exp(-dz*dz-R*R/(w*w))*exp(-(id-1.)*.75)*dm*core*1.15;}
   // らせんの筋と放電
-  if(sw>0.){let a=atan2(qy,qx)*i.b.z;let h1=pow(.5+.5*cos(a*2.-z*1.25+T*58.),14.);let rg=exp(-pow((R-rr*.98)/(.075+.05*x),2.));c+=dt*hot*h1*rg*fall*sw*6.;let ri=1-abs(n.r*2.-1.);let el=pow(ri,26.)*step(.55,n2.r)*exp(-pow((R-rr*1.25)/(.42*W),2.));c+=dt*mix(col,vec3f(1.),.5)*el*fall*max(sw-.7,0.)*34.;}
+  if(sw>0.){let a=atan2(qy,qx)*i.b.z;let h1=pow(.5+.5*cos(a*2.-z*1.25+T*58.),14.);let rg=exp(-pow((R-rr*.98)/(.075+.05*x),2.));c+=dt*hot*h1*rg*tear*(1-x)*sw*5.;let ri=1-abs(n.r*2.-1.);let el=pow(ri,26.)*step(.55,n2.r)*exp(-pow((R-rr*1.25)/(.42*W),2.));c+=dt*hot*el*(1-x)*max(sw-.7,0.)*30.;}
   // 噴射口の白い芯
-  c+=dt*vec3f(1.,.95,.92)*exp(-R*R/(W*W*.13))*exp(-z*(1.05-.10*core))*(1.6+core*1.1)*(1+fl*.4);}
+  c+=dt*mix(hot,vec3f(mc),.85)*exp(-R*R/(W*W*.24))*exp(-z*1.5/W)*(1.5+core*1.3)*(1+fl*.8);}
  return vec4f(c*axis*F.fx2.y*(1+fl*.5)*mix(.25,1.,sat(i.b.w)),0);}`;
 // ---- 立体の煙: 爆発・水蒸気・水しぶき。半分の解像度で積分し、手前の物の輪郭に合わせて戻す ----
 export const VOL=COMMON+/*wgsl*/`

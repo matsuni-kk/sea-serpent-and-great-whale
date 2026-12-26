@@ -2,12 +2,12 @@
 import{add,sub,mul,mad,dot,cross,norm,lerp,clamp,sat,smooth,damp,qrot,qlook,qslerp,qmul,qaxis,dist,mix3}from'./math.js';import{STAGE}from'./stage.js';
 // 段階ごとの噴射 [長さm, 太さm, 衝撃波の間隔m, 芯, 乱れ, らせんと放電, 衝撃波の強さ, 火の粉/秒, 光の強さ, 光の届く距離m]
 export const PLUME=[
-[6.0,.44,1.5,.50,1.7,0,.12,0,900,52],
-[9.5,.50,1.35,1.1,1.1,0,.75,0,2200,72],
-[14,.42,2.1,2.0,.55,0,1.15,0,3900,92],
-[18,.48,3.1,2.4,.50,.62,.95,30,5200,108],
-[23,.50,4.3,2.7,.70,1.15,1.0,90,5000,120],
-[31,.58,6.2,3.6,.85,1.7,1.35,240,5800,140]];
+[4.6,.50,1.3,.9,1.3,0,.35,0,900,52],
+[6.2,.56,1.45,1.5,1.05,0,.7,0,2200,72],
+[8.4,.62,1.75,2.2,.9,0,.95,12,3900,92],
+[11,.66,2.2,2.7,.85,.45,1.05,60,5200,108],
+[14,.70,2.7,3.0,.9,.8,1.1,140,5000,120],
+[18,.78,3.3,3.7,.95,1.4,1.3,300,5800,140]];
 const FORCE=[.45,.62,.76,.92,1.12,1.6]; // その段階へ上がった時の点火の強さ
 export const PULL=.08; // 溜めの長さ(秒)。音はこのあとの点火に合わせる
 export const INTRO=3.2; // 秒読みの長さ。introPose(J,INTRO) が発進前のカメラの出だし
@@ -25,7 +25,7 @@ export class Surge{
   if(!this.lit&&u>=0){this.lit=true;this.flare=Math.min(1.35,.55+K*.55);this.lv+=K*62;this.fv+=K*5.4;if(alive)fx?.ignite?.(J,K,this.n,this.small)}
   // 色と形は点火の瞬間に一気に切り替わる。下がる時だけなだらかに戻す
   if(this.lit){const c=STAGE[this.n].c,p=PLUME[this.n],k=this.down>0?1-Math.exp(-7*dt):1;this.col=this.col.map((v,i)=>lerp(v,c[i],k));this.pl=this.pl.map((v,i)=>lerp(v,p[i],k));this.nf=this.n>this.nf?damp(this.nf,this.n,9,dt):damp(this.nf,this.n,3,dt)}this.down=Math.max(0,(this.down||0)-dt);
-  this.flare=damp(this.flare,0,u>0?4.6:0,dt);const end=.34+.20*K;this.blur=u>0?K*smooth(0,.035,u)*Math.pow(1-smooth(.10,end+.12,u),1.4):0;this.rf=lerp(.05,1.25,Math.pow(sat((u-.09)/end),1.15));this.ca=u>0?sat(K*.85)*Math.exp(-u*3.2):0;
+  this.flare=damp(this.flare,0,u>0?4.6:0,dt);const end=.34+.20*K;this.blur=u>0?.52*K*smooth(0,.03,u)*Math.pow(1-smooth(.06,end*.72,u),1.6):0;this.rf=lerp(.05,1.25,Math.pow(sat((u-.09)/end),1.15));this.ca=u>0?sat(K*.45)*Math.exp(-u*6):0;
   // 置いていかれて追いつく: 弱く減衰するばね。画角も同じ
   for(let i=0;i<2;i++){const h=dt/2;this.lv+=(-88*this.lag-10.5*this.lv)*h;this.lag+=this.lv*h;this.fv+=(-70*this.fk-11.5*this.fv)*h;this.fk+=this.fv*h}
   this.heat=damp(this.heat,0,6,dt);this.gust=this.gust.map(v=>damp(v,0,3.6,dt))}

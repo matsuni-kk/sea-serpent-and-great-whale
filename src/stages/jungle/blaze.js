@@ -46,7 +46,7 @@ export function evFx(e,cx){const{f,fx,gd,cam}=cx,sc=gd?.sc,sh=v=>{if(sc)cam.sh=M
  case'slam':/* 自機のすぐ脇なので、煙ではなく、はじけた樹皮と枯れ葉で見せる */fx.dust(add(e.p,[0,-14,0]),1.1,[.17,.14,.11],5);for(let i=0;i<26;i++)fx.p(23,add(e.p,[S()*9,S()*5,S()*9]),[S()*44,14+30*R(),S()*44],1.3,.6+.7*R(),0,R()<.5?[.20,.12,.05]:[.09,.06,.035],1);fx.shock(e.p,60,.35,1);sh(.7);break;
  case'mouth':fx.p(8,e.p,Z,.10,26,0,FC,4);break;
  case'puffs':for(let i=0;i<20;i++)fx.p(23,add(e.p,[S()*30,20*S(),S()*30]),[S()*30,S()*16,S()*30],1.6,.7,0,[.86,.8,.68],1);break;
- case'blow':fx.X.boom(e.p,e.k||.8,Z,{air:1});sh(.35);break;
+ case'blow':fx.X.boom(e.p,e.k||.8,Z,{air:1,L:.5,den:.8});sh(.35);break;
  case'wake':fx.p(8,e.p,Z,.12,12,0,FC,5);break;
  case'leap':for(let i=0;i<10;i++)fx.p(23,add(e.p,[S()*5,S()*5,S()*5]),[S()*20,S()*14,S()*20],1.2,.6,0,[.22,.14,.05],1);break;
  case'kill':{const z={seed:.6,beetle:1,weave:1,stag:4,eye:1.6}[e.k];if(!z||e.bo)break;const v=mul(e.v||Z,.5);for(let i=0;i<8*z;i++)fx.p(23,add(e.p,mul([S(),S(),S()],3*z)),add(v,mul([S(),S(),S()],34)),1.2+R(),.35+.5*R(),0,R()<.4?[.60,.36,.12]:[.16,.09,.03],1);if(e.k==='stag'){for(let i=0;i<8;i++)fx.X.at(.05+i*.08,()=>fx.X.boom(add(mad(e.p,v,.05+i*.08),[S()*14,S()*8,S()*22]),.7+R()*.6,v,{air:1,few:1}));fx.X.boom(e.p,1.7,v,{air:1});sh(.9)}break}}}

@@ -124,11 +124,13 @@ function door(cx,D,ds){const{f,time}=cx,q=cq(D.s),a=at(C.main,D.s),w=a.w,c=a.c,g
  if(lr){put('lfR',P(D.s,e1,0),q,1,t,'dr'+D.s);put('lfR',P(D.s,e0,0),q,[1,1,-1],t,'dl'+D.s)}else{put('lfU',P(D.s,0,e1),q,[1,1,1],t,'dr'+D.s);put('lfU',P(D.s,0,e0),q,[1,-1,1],t,'dl'+D.s)}
  if(hexy)for(const e of[-1,1])for(const v of[-6,8])put('dlamp',P(D.s-4.4,e*(w-6),v),q,1,[1,.4,mv&&Math.sin(time*13+e)>-.2?1.6:.05,0])}
 // 炉心の間: 炉の橙が主役。床の溝から赤い照り返し、壁は冷たい白と暖かい灯を交互に
-function hallLamp(Ls,cx){const{f,time}=cx,h=at(C.main,HALL),X=f.X,k=(1+.9*(X?.charge||0)+1.0*(1-(X?.fl??1))+(X?.act==='die'?sat(X.t/3.4)*3:0))*(1+.05*Math.sin(time*9)),L=(a,r,y,R,c)=>Ls.push({p:[h.x+Math.cos(a)*r,h.y+y,h.z+Math.sin(a)*r],r:R,c});if(f.g_.esc)L(0,0,4,330,[26000,9800,3000]);else{L(0,0,4,300,mul([15000,6200,2000],k));for(let i=0;i<3;i++)L(time*.3+i*2.094,30,i%2?26:-22,120,mul([5200,2000,560],k))}
+function hallLamp(Ls,cx){const{f,time}=cx,h=at(C.main,HALL),X=f.X,k=(1+.9*(X?.charge||0)+1.0*(1-(X?.fl??1))+0)*(X?.act==='die'?lerp(.9,.16,smooth(.05,.7,X.t))+3.6*smooth(2.9,4.2,X.t)**2:1)*(1+.05*Math.sin(time*9)),L=(a,r,y,R,c)=>Ls.push({p:[h.x+Math.cos(a)*r,h.y+y,h.z+Math.sin(a)*r],r:R,c});if(f.g_.esc)L(0,0,4,330,[26000,9800,3000]);else{L(0,0,4,300,mul([15000,6200,2000],k));for(let i=0;i<3;i++)L(time*.3+i*2.094,30,i%2?26:-22,120,mul([5200,2000,560],k))}
  // 炉が主役。床の溝の照り返しは2か所、壁の作業灯は3か所だけ点ける
  for(const a of[1.2,4.1])L(a,215,-104,170,[7000,2200,520]);for(const[a,y,c]of[[.6,92,[7600,10200,13600]],[2.0,8,[9800,7200,4300]],[3.1,92,[7600,10200,13600]],[4.2,8,[9800,7200,4300]],[5.3,92,[7600,10200,13600]]])L(a,296,y,190,c);
  // 自機の斜め後ろの上から低く当てる冷たい光。輪の厚みと縁を見せる(自機といっしょに回る)
- const th=f.mode==='ring'?f.th:2;L(th+.75,185,96,230,[9500,12400,16800]);L(th-.95,190,-40,200,[5200,4100,2700]);L(th+2.6,120,150,190,[4200,5600,7600])}
+ const th=f.mode==='ring'?f.th:2;L(th+.75,185,96,230,[9500,12400,16800]);L(th-.95,190,-40,200,[5200,4100,2700]);L(th+2.6,120,150,190,[4200,5600,7600]);
+ // 炉のボスがいる間だけ: 外の輪の左右の斜め後ろから、冷たい光を縁へ当てる。橙の炉と色を分け、輪の数と重なりを背景から起こす
+ if(X){const k=X.act==='die'?1.5:1;L(th+1.85,158,58,125,mul([15000,20500,29000],k));L(th-1.75,158,46,125,mul([13000,18000,26000],k));L(th-.35,175,104,120,mul([5200,7000,9800],k))}}
 // 後半の灯り。区間ごとに向きと色を変える
 function aftLamp(Ls,u,n,a){const L=(l,v,r,c)=>Ls.push({p:P(u,l,v),r,c}),e=n%4<2?1:-1,o=n%2;
  if(u>S_.out){const z=zE(u),fl=.72+.28*Math.sin(cxT*(7+n%5)+n*2.1)*Math.sin(cxT*3.1+n);if(z>1)return 1;if(o)L(e*50,-18+n%3*14,78,[4600*fl,1650*fl,380*fl]);else if(z<.8){L(-e*38,28,62,mul(COLD,1100));if(z<.6)L(e*52,20,56,[2600*fl,900*fl,200*fl])}return 1}
@@ -242,7 +244,7 @@ export default{id:'ship',title:'艦内　隔壁と炉心',win:'炉を止め、�
   can(e,cx){if(e.gone||e.a===undefined)return;put('e_can',e.p,qaxis([0,1,0],-e.a),1.35,[lit(e),(e.id*.37)%1,.3,0],e.id)},
   ...zunits(ZH),
   pane(){},core(e,cx){},vent(e,cx){}},
- boss(X,cx){reactorDraw(cx,X)},
+ boss(X,cx){C=cx.C;reactorDraw(cx,X)},
  lights,sound,hint,hud,hudEv,
  draw(cx){const{f,R,fx}=cx;if(!f.g_)return;breath(cx.au,f,cx.dt,f.g_.title);C=cx.C;BAYS||=bays();air(cx);if(f.X||f.mode==='ring'||f.s>S_.hall-1300&&f.s<S_.out-60)hallRoom(cx);
   if(f.mode!=='ring'){road(cx);dockOnce(cx);aftRoad(cx);hullRoad(cx);fleet(cx);goal(cx);fittings(cx,ZH);panes(cx);life(cx);dec(cx)}

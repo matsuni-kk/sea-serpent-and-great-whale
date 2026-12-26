@@ -7,12 +7,12 @@ const make=c=>{const R=c.sampleRate,buf=(sec,f)=>{const n=R*sec|0,b=c.createBuff
  // 雷鳴: 裂ける音のあと、低い転がりが遅れて何度か寄せる
  const thunder=s=>buf(3.0,(d,n)=>{const r=rng(s),W=[0,.10,.24,.5,.86,1.3].map(t=>[t+r()*.06,.5+.5*r(),1.7+2.5*r()]);let a=0,b=0,e=0,k=0,cr=0,nx=0;for(let i=0;i<n;i++){const t=i/R,w=r()*2-1;if(i>=nx&&t<.34){cr=(.5+.5*r())*Math.exp(-t*8);nx=i+R*(.001+.010*r())}cr*=.993;a+=(w-a)*.055;b+=(a-b)*.05;e+=(b-e)*.12;let g=0;for(const[q,h,v]of W)if(t>q)g+=h*Math.exp(-(t-q)*v)*Math.min(1,(t-q)*26);k+=(w*cr-k)*.6;d[i]=Math.tanh(e*30*g*1.2)*.8+k*.95}});
  return{zap:[1,2,3,4].map(zap),th:[11,12].map(thunder)}};
-const play=(au,b,{g=.4,r=1,pan=0,delay=0,lp=0}={})=>{const c=au.c,m=au.m;if(!m||au.mute||c?.state!=='running')return;const s=c.createBufferSource(),v=c.createGain(),p=c.createStereoPanner();s.buffer=b;s.playbackRate.value=r;v.gain.value=g;p.pan.value=Math.max(-.9,Math.min(.9,pan));let o=s;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o=s.connect(f)}o.connect(v).connect(p).connect(m.sum);s.start(c.currentTime+delay)};
+const play=(au,b,{g=.4,r=1,pan=0,delay=0,lp=0}={})=>{const c=au.c,m=au.m;if(!m||au.mute||c?.state!=='running')return;const s=c.createBufferSource(),v=c.createGain(),p=c.createStereoPanner();s.buffer=b;s.playbackRate.value=r;v.gain.value=g;p.pan.value=Math.max(-.9,Math.min(.9,pan));let o=s;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o=s.connect(f)}o.connect(v).connect(p).connect(m.B.world||m.sum);s.start(c.currentTime+delay)};
 const ok=au=>{if(!au.m||au.c?.state!=='running')return false;B||=make(au.c);return true};
 export const zap=(au,o)=>ok(au)&&play(au,B.zap[R_()*4|0],{r:.92+R_()*.16,...o});
 export const thunder=(au,o)=>ok(au)&&play(au,B.th[R_()*2|0],{r:.92+R_()*.14,...o});
 // 帯電のうなり: 溜まるほど高く、6割を超えると二つの音がぶつかって震える
-export function hum(au,e,over,dt){if(!ok(au))return;const c=au.c,t=c.currentTime;if(!H||H.c!==c){const o=c.createOscillator(),o2=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();o.type='sawtooth';o2.type='sawtooth';f.type='bandpass';f.Q.value=3.2;g.gain.value=0;o.connect(f);o2.connect(f);f.connect(g).connect(au.m.sum);o.start();o2.start();H={c,o,o2,g,f}}
+export function hum(au,e,over,dt){if(!ok(au))return;const c=au.c,t=c.currentTime;if(!H||H.c!==c){const o=c.createOscillator(),o2=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();o.type='sawtooth';o2.type='sawtooth';f.type='bandpass';f.Q.value=3.2;g.gain.value=0;o.connect(f);o2.connect(f);f.connect(g).connect(au.m.B.world||au.m.sum);o.start();o2.start();H={c,o,o2,g,f}}
  const k=sat(e),hz=lerp(150,560,k*k),q=au.mute?0:(k<.05?0:.010+.030*k+(over?.035:0));H.o.frequency.setTargetAtTime(hz,t,.06);H.o2.frequency.setTargetAtTime(hz*(k>=.6?1.034:1.5),t,.06);H.f.frequency.setTargetAtTime(hz*lerp(3.2,6.5,k),t,.06);H.g.gain.setTargetAtTime(q,t,.08)}
 export const hush=()=>{if(H)H.g.gain.setTargetAtTime(0,H.c.currentTime,.05)};
 let MS=null;

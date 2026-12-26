@@ -3,6 +3,8 @@ const DIR=new URL('../assets/snd/',import.meta.url);
 export class Bank{
  constructor(fail){this.fail=fail;this.raw=new Map();this.buf=new Map();this.zip=new Map();this.sets=new Map();this.bag=new Map();this.src={};this.plan=null;this.jobs=[];this.max=0;this.late=0;this.ready=this.load().catch(e=>fail('plan',e))}
  async load(){const P=this.plan=await(await fetch(new URL('plan.json',DIR))).json(),se=[],mu=[],files=[];P.assets=P.assets.filter(a=>a.kind!=='music');P.cues=P.cues.filter(c=>!c.id.startsWith('bgm_'));this.A=new Map(P.assets.map(a=>[a.id,a]));this.Q=new Map(P.cues.map(c=>[c.id,c]));
+  // 飛び始めてすぐ使う音から順に取りに行く。題名用の音は最後
+  const rk=a=>/^(gun|imp|jet|igs|thr_[234]|bms|bmm|tub|msn)/.test(a.id)?0:/^(bm|hul|stl|roa|mec|stp|igl|xpl_(sub|far)|wind|ign_sub)/.test(a.id)?1:/^t[ft]l_(?!hover)/.test(a.id)?3:2;P.assets.sort((a,b)=>rk(a)-rk(b));
   for(const a of P.assets){if(a.kind!=='music'){(this.sets.get(a.set)||this.sets.set(a.set,[]).get(a.set)).push(a.id)}if(a.path)files.push(this.file(a))}
   this.onplan?.(P);const {LAYERS,sceneIds}=await import('./sndscore.js');this.LAYERS=LAYERS;
   for(const a of P.assets)if(!a.path&&(a.kind!=='music'||a.id==='bgm_finish'))(a.kind==='music'?mu:se).push(a.id);

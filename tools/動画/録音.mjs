@@ -1,5 +1,5 @@
 // 音の部品のにせ物。ゲームが組んだ音のつなぎ方と時刻をそのまま書き留め、あとで 焼く.html がブラウザの本物で1本の音にする。V.t = 動画の時刻(秒)
-export const V={t:0,on:false};const OPS=[],BUF=[],END=[];let nid=1;
+export const V={t:0,on:false};const OPS=[],BUF=[],END=[];let nid=1;const PIC=Deno.args[0]!=='音',WAIT=[];let run_=0;
 const rec=(...a)=>OPS.push([+V.t.toFixed(5),...a]);
 class Param{constructor(n,k,v){this.n=n;this.k=k;this._=v;this.defaultValue=v}get value(){return this._}set value(v){if(!Number.isFinite(v))return;this._=v;rec('v',this.n,this.k,v)}}
 for(const m of['setValueAtTime','linearRampToValueAtTime','exponentialRampToValueAtTime','setTargetAtTime','cancelScheduledValues','setValueCurveAtTime','cancelAndHoldAtTime'])Param.prototype[m]=function(...a){if(m!=='cancelScheduledValues'&&!a.every(x=>typeof x!=='number'||Number.isFinite(x)))return this;if(m!=='cancelScheduledValues'&&m!=='cancelAndHoldAtTime'&&typeof a[0]==='number')this._=a[0];rec('p',this.n,this.k,m,a.map(x=>x?.length!==undefined?[...x]:x));return this};
@@ -15,7 +15,9 @@ class Node{constructor(ctx,mk,a){this.context=ctx;this.id=nid++;this._mk=mk;rec(
 for(const k of['type','loopStart','loopEnd','channelCount','channelCountMode','channelInterpretation','normalize','curve','oversample'])Object.defineProperty(Node.prototype,k,{set(v){this['_'+k]=v;rec('q',this.id,k,v?.length!==undefined&&typeof v!=='string'?[...v]:v)},get(){return this['_'+k]}});
 export class AC{constructor(){this.sampleRate=48000;this.state='running';this.destination={id:0,context:this,channelCount:2};this.listener={}}get currentTime(){return V.t}resume(){return Promise.resolve()}suspend(){return Promise.resolve()}close(){return Promise.resolve()}addEventListener(){}
  createBuffer(c,n,sr){return new ABuf({numberOfChannels:c,length:Math.max(1,n|0),sampleRate:sr})}createPeriodicWave(){return{}}
- async decodeAudioData(b){const p=new Deno.Command('ffmpeg',{args:['-v','error','-i','pipe:0','-f','f32le','-ac','2','-ar','48000','pipe:1'],stdin:'piped',stdout:'piped',stderr:'piped'}).spawn(),w=p.stdin.getWriter();(async()=>{try{await w.write(new Uint8Array(b));await w.close()}catch{}})();const r=await p.output();if(!r.success)throw Error(new TextDecoder().decode(r.stderr));const f=new Float32Array(r.stdout.buffer,r.stdout.byteOffset,r.stdout.byteLength>>2),n=f.length>>1,B=new ABuf({numberOfChannels:2,length:n,sampleRate:48000});for(let i=0;i<n;i++){B.d[0][i]=f[i*2];B.d[1][i]=f[i*2+1]}return B}}
+ // 絵だけ撮る時は音を開かない。録る時も同時に6個まで(百個以上いっせいに開くと、このMac全体が重くなる)
+ async decodeAudioData(b){if(PIC)return new ABuf({numberOfChannels:2,length:480,sampleRate:48000});while(run_>=6)await new Promise(r=>WAIT.push(r));run_++;try{return await this.open_(b)}finally{run_--;WAIT.shift()?.()}}
+ async open_(b){const p=new Deno.Command('ffmpeg',{args:['-v','error','-i','pipe:0','-f','f32le','-ac','2','-ar','48000','pipe:1'],stdin:'piped',stdout:'piped',stderr:'piped'}).spawn(),w=p.stdin.getWriter();(async()=>{try{await w.write(new Uint8Array(b));await w.close()}catch{}})();const r=await p.output();if(!r.success)throw Error(new TextDecoder().decode(r.stderr));const f=new Float32Array(r.stdout.buffer,r.stdout.byteOffset,r.stdout.byteLength>>2),n=f.length>>1,B=new ABuf({numberOfChannels:2,length:n,sampleRate:48000});for(let i=0;i<n;i++){B.d[0][i]=f[i*2];B.d[1][i]=f[i*2+1]}return B}}
 for(const k in PRM)AC.prototype[k]=function(...a){return new Node(this,k,a)};
 globalThis.AudioContext=globalThis.OfflineAudioContext=AC;globalThis.AudioBuffer=ABuf;globalThis.AudioParam=Param;
 // 動画の時刻を進める。鳴り終わりの知らせも、この時刻で返す

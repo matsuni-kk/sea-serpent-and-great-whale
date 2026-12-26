@@ -16,7 +16,7 @@ export function sound(e,au){const r=.94+R_()*.12,p=e.p;switch(e.t){
  case'wpass':au.f('pass_large',null,{rate:.8,g:3});return true;
  case'trip':au.f('break_rock',p,{rate:.5,g:7,near:.2});au.f('blast_xl',p,{rate:.7,g:4,near:.25});return true;
  case'kneefall':au.f('blast_xl',p,{rate:.36,g:7,near:.2});au.f('crash',p,{rate:.4,g:5,near:.25});au.f('debris_rock',p,{rate:.5,g:4,near:.3,delay:.2});return true;
- case'roar':au.f('warn_pull',p,{rate:.26,g:7,near:.15});au.f('breach',p,{rate:.36,g:4,near:.2});au.f('blast_xl',p,{rate:.28,g:2,near:.2,delay:.1});return true;
+ case'roar':au.f('roar',p,{rate:.58,g:1,near:.12});au.f('breach',p,{rate:.36,g:2,near:.2});return true;
  case'raise':au.f('breach',p,{rate:.55,g:1,near:.4});au.f('debris_rock',p,{rate:.6,g:0,near:.4});return true;case'risen':au.f('crash',p,{rate:.9,g:-5,near:.4});return true;
  case'gaze':if(au.lim('gz',.4))au.f('warn_wall',null,{rate:.7,g:0});return true;
  case'windup':au.f('warn_pull',p,{rate:.8,g:2,near:.3});return true;case'throw':au.f('pass_large',p,{rate:.7,g:4,near:.3});return true;

@@ -8,7 +8,7 @@ export class Blast{
  at(t,f){this.q.push({t,f})}
  // k: .5=機雷や部品 .8=中 1.13=ミサイル 1.35〜2=壁や墜落。見た目の半径は約 11〜62m
  boom(p,k=1,v=Z,o={}){if(this.tun){k*=.62;o={...o,L:(o.L??1)*.6,den:(o.den??1)*.7}}const fx=this.fx,rad=33*Math.pow(k,1.15);for(const q of this.vols)if(q.kind===0&&q.t<.13&&dist(q.p,p)<(q.R+rad)*.42){if(rad>q.R)q.R=rad;return}
-  const sm=o.c||[.128,.116,.108];this.vols.push({kind:0,p:p.slice(),v:mul(v,.5),R:rad,t:0,L:(3.2+rad*.060)*(o.L||1),s:R(),th:.24+rad*.0105,den:o.den||1.15,up:.62,c:sm,w:0,k});
+  const lk=fx.r.look.smoke,sm=(o.c||[.128,.116,.108]).map((x,i)=>x*(lk?.c?.[i]??1));if(lk)o={...o,L:(o.L??1)*(lk.L??1),den:(o.den??1.15)*(lk.den??1)};this.vols.push({kind:0,p:p.slice(),v:mul(v,.5),R:rad,t:0,L:(3.2+rad*.060)*(o.L||1),s:R(),th:.24+rad*.0105,den:o.den||1.15,up:.62,c:sm,w:0,k});
   const sk=Math.sqrt(k);fx.p(FLASH,p,v,.05,rad*.75,.5,[1,.86,.66],60);fx.p(FLASH,p,v,.16,rad*1.5,.5,[1,.50,.18],5);
   for(let i=0,n=Math.round((46+74*k)*(o.few?.45:1));i<n;i++){const d=norm(add(sph(),[0,.25,0])),s=(60+R()*R()*330)*sk;fx.p(EMBER,mad(p,d,rad*.25),add(v,mul(d,s)),.6+R()*1.5,.07+R()*.13+.03*k,0,[1,1,1],70)}
   if(fx.deb.length<420)for(let i=0,n=Math.round((4+8*k)*(o.few?.3:1));i<n;i++){const d=norm(add(sph(),[0,.45,0])),q=qnorm([S(),S(),S(),S()]);fx.deb.push({p:mad(p,d,rad*.2),pp:p,q,pq:q,v:add(v,add(mul(d,(60+R()*110)*sk),[0,26*R(),0])),w:mul(sph(),11),s:(.35+R()*.75)*sk,mesh:R()<.5?'dRock':'dRock2',t:0,L:2+R()*1.3,tint:.14,hot:.8+R()*.8})}
@@ -25,9 +25,12 @@ export class Blast{
    const lat=e=>-(e.p[0]-o.x)*o.hz+(e.p[2]-o.z)*o.hx,L=g.map(lat),lo=Math.min(...L),hi=Math.max(...L),fl=R()<.5,T=Math.min(.85,.18+g.length*.022,.62*dist(c,J.p)/Math.max(200,J.v||200));let nx=-1;g.map((e,i)=>[fl?hi-L[i]:L[i]-lo,e]).sort((a,b)=>a[0]-b[0]).forEach(([x,e])=>{const t=.05+x/Math.max(1,hi-lo)*T+R()*.03;const h={e,t};this.held.push(h);if(x>nx){nx=x+6+R()*5;const k=.42+R()*.22;this.at(t,()=>{this.boom(add(e.p,mul(sph(),4)),k,Z,{few:1,den:.6,L:.5})})}});
    this.at(.08+T,()=>this.boom(c,clamp(.9+g.length*.022,1,2)))}this.pend.clear()}
  // --- 点火: 輪の雲・歪みの輪・閃光・火の粉 ---
- ignite(J,K,n,small){const fx=this.fx,c=this.sg.col,m=Math.max(...c),cc=c.map(v=>v/m),b=mad(J.p,J.f,-9);if(this.noRing)return;this.vols.push({kind:2,anc:4,R:15+13*K,t:0,L:.42+.16*K,s:R(),p:b,f:J.f.slice(),v:Z,den:.6+K*.35,gl:3+5*K,off:3,vo:14});if(K>1)this.vols.push({kind:2,anc:4,R:24+16*K,t:-.05,L:.44,s:R(),p:b,f:J.f.slice(),v:Z,den:.8,gl:6,off:0,vo:24});
-  for(let i=0;i<(K>1.3?3:K>.7?2:1);i++)fx.rings.push({f:J.f,p:b,anc:1,off:6+i*5,vo:-26+i*34,t:-i*.05,L:.36+.12*K,r:(24+34*K)*(1-.2*i),a:.8+K*.6});
-  fx.p(FLASH,b,J.vel,.06,3.2+4*K,.5,cc.map(v=>v*.55+.45),26);fx.p(FLASH,mad(J.p,J.f,-13),J.vel,.20,7+8*K,.4,cc,3.4);fx.li.push({p:mad(J.p,J.f,-14),c:cc.map(v=>v*26000*K*(this.tunnel?.3:1)),r:150+90*K,life:.34,max:.34,e:1.5,jet:-14});
+ ignite(J,K,n,small){const fx=this.fx,c=this.sg.col,m=Math.max(...c),cc=c.map(v=>v/m),b=mad(J.p,J.f,-9);if(this.noRing)return;
+  // 空気の壁を抜けた白い水蒸気の輪(薄く、すぐ消える)と、その場に置き去りになる火のかけら
+  if(K>.6)this.vols.push({kind:2,anc:4,R:8+7*K,t:0,L:.24+.10*K,s:R(),p:b,f:J.f.slice(),v:Z,den:.34+K*.16,gl:.35,off:1,vo:26});
+  if(!small)for(let i=0,n=Math.round(26*K);i<n;i++){const e=R()<.5?-1:1,r=cross(J.f,J.u),q=add(mad(J.p,J.f,-9-R()*9),mul(r,e*1.28)),o=sph();fx.p(EMBER,q,add(mul(J.vel,.10+.35*R()),mul(o,18+R()*50)),.35+R()*.8,.07+R()*.10,0,cc.map(v=>v*.6+.5),46);if(i<9*K)fx.p(FLASH,add(q,mul(o,1.5)),add(mul(J.vel,.30+.3*R()),mul(o,14)),.10+R()*.16,1.6+R()*2.4,.8,cc,7)}
+  for(let i=0;i<(K>1.3?3:K>.7?2:1);i++)fx.rings.push({f:J.f,p:b,anc:1,off:6+i*5,vo:-26+i*34,t:-i*.05,L:.36+.12*K,r:(20+24*K)*(1-.2*i),a:.7+K*.45});
+  fx.p(FLASH,b,J.vel,.06,3.2+4*K,.5,cc.map(v=>v*.55+.45),26);fx.p(FLASH,mad(J.p,J.f,-13),J.vel,.20,7+8*K,.4,cc,3.4);fx.li.push({p:mad(J.p,J.f,-12.5),c:cc.map(v=>v*26000*K*(this.tunnel?.3:1)),r:150+90*K,life:.34,max:.34,e:1.5,jet:-12.5}); // 噴射の光と同じ所に置くと、霧へは控えめに映る(wgsl_light の lcol)
   if(!small)for(let i=0;i<40*K;i++){const e=R()<.5?-1:1,r=cross(J.f,J.u);fx.p(SPARK,add(mad(J.p,J.f,-8.6),mul(r,e*1.28)),add(mul(J.vel,.72),add(mul(J.f,-60*R()),mul(sph(),46))),.25+R()*.5,.05+R()*.06,0,cc,40)}}
  // --- 当て続けるビーム ---
  beam(dt,s,J,alive){const fx=this.fx,u=J.u,f=J.f,r=cross(f,u),v=J.vel,on=dt>.001,fire=!!s.lz&&alive;this.bt=fire?this.bt+dt:0;const tg=fire?smooth(.045,.11,this.bt):0;this.bo=tg>this.bo?tg:Math.max(tg,this.bo-dt*9);if(fire)this.lb=s.lz.b;const c=[.16,.50,1];
@@ -59,7 +62,7 @@ export class Blast{
    if(q.kind===0){const d=dist(J.p,q.p),dc=dist(cam.p,q.p);q.w=Math.max((q.w||0)-dt*.9,alive?sat(1.6-Math.min(d,dc)/q.R):0);if(g&&alive&&q.t<1.4){const h=q.k**.4*Math.exp(-q.t/(q.th*.9))*sat(1.5-(dc-q.R*.5)/(q.R*1.5));if(h>.03)g.near(q.p,cam,Math.min(1.1,h*.95),0,0)}}V.push(q)}this.vols=this.vols.filter(q=>q.t<q.L);
   const X=[];if(alive&&!G.hideJet&&g){const vp=Math.max(G.vapor||0,sat((n-2.6)/2.4)*(.14*sat(s.skim||0)+.20*sat(((s.g||1)-3.5)/5))+.05*sat(n-4));if(vp>.02)X.push({kind:1,p:mad(J.p,f,1.5),R:9.5+n*.5,t:0,L:1,s:0,f,den:1.2,gl:.0,st:vp})
    const wy=fx.sea?fx.wy(J.p[0],J.p[2]):0,jh=J.p[1]-wy;if((this.wt-=dt)<=0){this.wt=.09;this.wet=fx.sea&&jh<36&&!G.tunnel&&s.solid([J.p[0]-f[0]*20,wy+1,J.p[2]-f[2]*20])>1.6?1:0}this.wa=lerp(this.wa||0,this.wet*sat((36-jh)/22),1-Math.exp(-5*dt));if(this.wa>.03)X.push({kind:3,p:[J.p[0]+f[0]*3,wy,J.p[2]+f[2]*3],R:64+n*17,t:0,L:1,s:0,f:norm([f[0],0,f[2]]),st:this.wa*(.42+.17*n)})}
-  const A=[...V.map(q=>[dist(q.p,cam.p),q]),...X.map(q=>[q.kind===3?1:2,q])].sort((a,b)=>a[0]-b[0]).slice(0,24).reverse(),b=this.vb;b.n=A.length;A.forEach(([,q],i)=>{const c=q.kind===0?[...q.c,0]:[...q.f,q.kind===2?1:q.st];b.d.set([...q.p,q.R,q.kind,q.t,q.L,q.s,q.kind===0?q.th:q.gl||0,q.den||1,q.up||0,q.w||0,...c],i*16)});
+  const A=[...V.map(q=>[dist(q.p,cam.p),q]),...X.map(q=>[q.kind===3?1:2,q])].sort((a,b)=>a[0]-b[0]).slice(0,24).reverse(),b=this.vb;b.n=A.length; /* 水蒸気の輪は、カメラが中へ入ると画面全体が灰色にかぶるので、近いほど薄くする */A.forEach(([,q],i)=>{const c=q.kind===0?[...q.c,0]:[...q.f,q.kind===2?1:q.st];b.d.set([...q.p,q.R,q.kind,q.t,q.L,q.s,q.kind===0?q.th:q.gl||0,(q.den||1)*(q.kind===2?smooth(q.R*.75,q.R*1.4,dist(q.p,cam.p)):1),q.up||0,q.w||0,...c],i*16)});
   const D=this.db;D.n=this.dec.length;this.dec.forEach((d,i)=>D.d.set([...d.a,d.r,...d.b,d.t,d.kind,d.L,d.s,d.str],i*12))}
  // --- 速さの見え方: 空気の筋、噴射の火の粉、壁際で巻き上がる砂や雪、光の尾、陽炎 ---
  air(dt,G,n,f,r){const fx=this.fx,J=G.jet,s=G.sim,g=this.sg,sp=s.v||0,m=Math.max(...g.col),cc=g.col.map(v=>v/m),u=J.u,cam=fx.r.cam;
@@ -69,7 +72,7 @@ export class Blast{
   const sk=s.skim||0;if(sk>.12&&!G.tunnel){const nn=s._n||s.normal(J.p);if(nn){const w=mad(J.p,nn,-Math.min(26,(s.sd||9)+2.5)),k=sk*(.55+.22*n);for(let i=0,c=k*sp*dt*.30;i<c;i++){const a=S()*9,b=R()*sp*dt;fx.p(GRIT,add(mad(w,f,-6-b),mul(cross(nn,f),a)),add(mul(J.vel,.16+.16*R()),mul(nn,10+R()*26)),.9+R()*1.1,1.5+R()*2.2,2.6,G.snow?[.84,.89,.95]:[.45,.33,.23],.20+.16*k)}
     for(let i=0,c=k*sp*dt*.22;i<c;i++)fx.p(SPARK,add(mad(w,f,-R()*sp*dt),mul(cross(nn,f),S()*7)),add(mul(J.vel,.3),add(mul(nn,20+R()*40),mul(sph(),16))),.5+R()*.4,.04,0,G.snow?[.8,.88,1]:[.62,.46,.32],.9)}}
   // 光の尾と陽炎
-  const a=sat(.16+n*.17),ax=g.ax||mul(f,-1);for(const x of[-1,1]){fx.trail('t'+x,this.tip(J,x,G.rig),n>.6?1:0,60,{w:.05+.012*n,g:.10+.05*n,c:cc,k:21,al:.5+n*.62+g.flare*3,L:.10+.050*n});fx.trail('e'+x,add(add(J.p,mul(r,x*1.28)),add(mul(f,-6.4),mul(ax,2.2))),a,40,{w:.30+.05*n,g:.9+.3*n,c:cc,k:21,al:.35+.30*n+g.flare*2,L:.05+.03*n})}
+  const a=sat(.16+n*.17),ax=g.ax||mul(f,-1);for(const x of[-1,1]){fx.trail('t'+x,this.tip(J,x,G.rig),n>.6?1:0,60,{w:.05+.012*n,g:.10+.05*n,c:cc,k:21,al:.5+n*.62+g.flare*3,L:.10+.050*n});fx.tail('e'+x,add(add(J.p,mul(r,x*1.28)),add(mul(f,-6.4),mul(ax,2.0))),1,{w:.36,g:.75+.22*n,c:cc.map(v=>v*(.62+.10*n)),k:26,al:1,L:(.17+.055*n)*(1+g.flare*.6),s:x>0?.13:.61})}
   const hz=[];for(let i=0;i<7;i++)hz.push(mad(mad(mad(J.p,u,-.1),f,-6.4),ax,2.1+i*(2+n*.8)));fx.strip(hz,i=>1.5+n*.22+i*(.24+.07*n),[1,1,1],i=>(.30+.16*n+g.flare*.5)*Math.min(1,i*.9+.2)*(1-i/6.2),8,n>0?.3:.7,true)}
  // 刃の先の位置。刃は段階とブレーキで角度が変わる
  tip(J,x,rig){const b=rig?rig.b[x>0?0:1]:0,r=cross(J.f,J.u);return add(add(J.p,mul(r,x*(1.9+4.4*Math.cos(b)))),add(mul(J.u,.5+4.4*Math.sin(b)),mul(J.f,-7)))}

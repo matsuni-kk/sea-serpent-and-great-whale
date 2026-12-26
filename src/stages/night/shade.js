@@ -36,6 +36,9 @@ fn nSky(d:vec3f)->vec3f{let y=max(d.y,0.);let u=d.xz/(d.y+.16)*.55+F.cam.xz*.000
  let az=F.cave[7].x;let h=vec2f(cos(az),sin(az));let s=sat(dot(normalize(d.xz+vec2f(1e-4)),h));o+=vec3f(.62,.78,1.)*nBolt()*(.05+.75*pow(s,7.))*(.18+1.35*k*k)*(.35+.65*exp(-y*1.6));return o;}
 fn skyCol(dir:vec3f,uv:vec2f)->vec3f{let c=aerial(nSky(dir),dir*5200.);let f=fog(uv,2100.);return c*f.a+f.rgb;}`;
 // 街の灯りで照らされる面。下の通りから上へ、棟の壁を薄めながら登る
+// ボスの縁の光。暗い夜景に溶けないよう、画面の右側の縁は街の灯りの橙、左と上の縁は空の青白。向こう側の面は変えないので、夜の暗さは残る
+const RIMB=/*wgsl*/`fn nRim(n:vec3f,v:vec3f,rp:vec3f,ao:f32)->vec3f{let nv=sat(dot(n,v));let R=normalize(cross(-v,vec3f(0.,1.,0.)));let k=pow(1.-nv,2.6)*mix(.35,1.,ao);let x=dot(n,R);let u=sat(n.y*.8+.2);let on=mix(.30,1.,nOut((F.cam.xyz+rp).xz,0.));
+ return k*(vec3f(1.,.56,.24)*smoothstep(-.05,.75,x)*.62*on+vec3f(.40,.70,1.)*(smoothstep(-.05,.75,-x)*.50+u*u*.42)*(1.+3.*nBolt()));}`;
 const LIT=/*wgsl*/`fn stageLit(p:vec3f,rp:vec3f,n:vec3f,v:vec3f,df:vec3f,f0:vec3f,r:f32,ao:f32)->vec3f{let y=max(p.y-5.,0.);let on=mix(.05,1.,nOut(p.xz,0.));let m=nMap(p.xz+n.xz*15.).rgb;
  var E=m*(1.30*exp(-y/14.)+.16*exp(-y/36.))*(.60-.40*n.y);if(y<1.5&&n.y>.6){E=m*.95;}let lo=F.cave[5].xyz;let hi=F.cave[6].xyz;E+=hi*.85*(.65+.35*n.y)+lo*(.5*exp(-y/42.)+.03)*(.62-.38*n.y);E*=on;E+=vec3f(.0095,.0130,.0185)*(.7+.3*n.y)*(1.+2.2*F.cave[4].x);
  let a=mix(ao*ao,ao,.55);var c=df*E*a;let nv=sat(abs(dot(n,v)));let R=reflect(-v,n);let e=(m*(.34*exp(-y/20.)+.05*exp(-y/45.))*sat(.75-R.y)+lo*exp(-y/60.)*.55+hi*.8)*on;c+=e*(f0+(max(vec3f(1.-r),f0)-f0)*pow(1-nv,5.))*a;return c;}`;
@@ -176,9 +179,9 @@ export function shader(name,c,{swap,rep,has}){
  if(has(c,'redz'))c=swap(c,'redz','fn redz(p:vec3f)->f32{return 0.;}');
  if(has(c,'aerial'))c=swap(c,'aerial',name==='LIGHT'?AIR4:AIR1);
  if(name==='BAKE_SKY')c=swap(c,'main',ENV);
- if(name==='LIGHT'){c=swap(c,'skyCol',SKY);c=swap(c,'bounceK','fn bounceK(p:vec3f)->vec3f{return vec3f(0.);}');c=swap(c,'stageLit',LIT);
+ if(name==='LIGHT'){c=swap(c,'skyCol',SKY);c=swap(c,'bounceK','fn bounceK(p:vec3f)->vec3f{return vec3f(0.);}');c=swap(c,'stageLit',RIMB+LIT);
   // 窓(.3)と車道(.35)は「光る色」と「地の明るさ」を両方持つ
-  c=rep(c,'let tr=gm.b;','let win=gm.a>.27&&gm.a<.39;let tr=select(gm.b,0.,win);');c=rep(c,'if(em>.05&&!cre){','if(em>.05&&!cre&&!win){');c=rep(c,'let f0=mix(vec3f(.04),al,me);let df=al*(1-me);','let f0=select(mix(vec3f(.04),al,me),vec3f(.045),win);let df=select(al*(1-me),vec3f(gm.b),win);');c=rep(c,'c+=stageLit(p,rp,n,v,df,f0,r,ao);','c+=stageLit(p,rp,n,v,df,f0,r,ao);if(win){c+=al*em;}')}
+  c=rep(c,'let tr=gm.b;','let win=gm.a>.27&&gm.a<.39;let tr=select(gm.b,0.,win);');c=rep(c,'if(em>.05&&!cre){','if(em>.05&&!cre&&!win){');c=rep(c,'let f0=mix(vec3f(.04),al,me);let df=al*(1-me);','let f0=select(mix(vec3f(.04),al,me),vec3f(.045),win);let df=select(al*(1-me),vec3f(gm.b),win);');c=rep(c,'c+=stageLit(p,rp,n,v,df,f0,r,ao);','c+=stageLit(p,rp,n,v,df,f0,r,ao);if(win){c+=al*em;}if(cre){c+=nRim(n,v,rp,ao);}')}
  if(name==='FROX'){c=swap(c,'dens',`fn dens(p:vec3f,cv:f32)->f32{let n=textureSampleLevel(tVol,sR,p*vec3f(.0031,.0066,.0031)+vec3f(F.cam.w*.006,0,F.cam.w*.004),0.);let n2=textureSampleLevel(tVol,sR,p*.013+vec3f(0,F.cam.w*.012,0),0.);let k=smoothstep(.34,.72,n.r*.72+n2.g*.30);let y=max(p.y-5.,0.);return (.00010+.0013*k*exp(-y/46.)+.0004*k*exp(-y/150.))*(.55+.40*nRain());}`);
   c=rep(c,'let nl=i32(F.fx.w);for(var k=0;k<nl','{let y=max(p.y-5.,0.);let on=mix(.03,1.,nOut(p.xz,0.));L_+=(nMap(p.xz).rgb*(.24*exp(-y/22.)+.05*exp(-y/80.))+F.cave[6].xyz*.75+F.cave[5].xyz*.6*exp(-y/80.))*on+nBolt()*vec3f(.05,.065,.08);}let nl=i32(F.fx.w);for(var k=0;k<nl');
   // 壊れた値が1度でも入ると前のコマとの混ぜ合わせで残り続けるので、混ぜる前と書く前に捨てる
@@ -186,6 +189,7 @@ export function shader(name,c,{swap,rep,has}){
   // 機械への投光は、霧を白く飛ばさない強さに抑える。手前の霧は撃った光で白く霞ませず、自機の輪郭を残す
   c=rep(c,'L_+=lcol(k,1.)*w*w/(r2+30.)*.08;','L_+=lcol(k,1.)*w*w/(r2+30.)*mix(.008,.07,smoothstep(24.,120.,D))*select(1.,min(1.,5000./max(L[k].c.r,max(L[k].c.g,L[k].c.b))),R>165.);')}
  // 自機のすぐ前で光る大きな粒と、灯りを受ける煙は、夜の明るさに合わせて弱める。機体の輪郭を残す
+ if(name==='VOL')c=rep(c,'ph*.40*(.45+1.1*bump)+(mix(','ph*.40*(.45+1.1*bump)+(vec3f(.10,.14,.26)*(.35+1.1*bump)+vec3f(.42,.22,.08)*sat(.75-p.y/Re*.8)*(.3+bump))*.55+(mix(');
  if(name==='FXM')c=rep(c,'if(k>=20){return fxs(k,i,s,f);}','if(k>=20){let q=fxs(k,i,s,f);return vec4f(min(q.rgb*nGain(i.c.rgb,0.),vec3f(6000.)),q.a);}');
  if(name==='PDRAW'){c=rep(c,'if(ty==8){let r=length(i.uv);','if(ty==8){let r=length(i.uv);let gn=nGain(i.c.rgb,i.k.w);');c=rep(c,'return vec4f(i.c.rgb*a*pow(1-t,2.)*i.c.a*soft,0);}','return vec4f(min(i.c.rgb*gn*a*pow(1-t,2.)*i.c.a*soft*mix(1.,mix(.26,1.,smoothstep(45.,150.,length(i.w))),smoothstep(3.,8.,i.k.w)),vec3f(6000.)),0);}');c=rep(c,'else if(ty==2){al*=','else if(ty==2){al*=mix(.30,1.,smoothstep(35.,110.,length(i.w)));al*=');c=rep(c,'w*w/(r2+60.)*.10;','w*w/(r2+60.)*.10*mix(.35,1.,smoothstep(45.,150.,length(i.w)));')}
  if(name==='FINAL'){c=rep(c,'c*=E[0]*F.ex[1].z;','c*=mix(1.74,clamp(E[0],.55,2.1),.18)*F.ex[1].z;');c=rep(c,'vec3f(1.05,1.0,.94)','vec3f(1.0,1.0,.985)');c=rep(c,'vec3f(1.035,1.,.985)','vec3f(1.01,1.,1.0)')}

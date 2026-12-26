@@ -126,6 +126,8 @@ export function plant(C,F,N){const T=F.trees,m=C.main,R=rng(777),B=[],G=[],trunk
  for(const g of N.G){const V=[],P=[];for(const n of g.A){if(n.k===0){const sv=7.2,q=Math.max(1,Math.round(n.h/sv)),l=n.h/q;for(let j=0;j<q;j++)V.push([[n.a[0]+(R()-.5)*.6,n.a[1]-j*l,n.a[2]+(R()-.5)*.6],l*1.04,qaxis([0,1,0],R()*6.28),n.i])}else P.push([n.p,n.r*1.12,qnormR(R),n.i])}
   if(V.length){open(VINE,1500);for(const a of V)put(a[0],a[1],a[2],4,a[3],1,1);close()}if(P.length){open(COTTON,1500);for(const a of P)put(a[0],a[1],a[2],5,a[3],.6,1);close()}}
  {const P=N.R.filter(n=>n.k===1);open(COTTON,2000);for(const n of P)put(n.p,n.r*1.35,qnormR(R),5,n.i,.6,1);close()}
+ // 房の下の若葉: 茎(lianas の最後)の先で房を受ける
+ {const P=[...N.R,...N.G.filter(g=>g.k==='pods').flatMap(g=>g.A)].filter(n=>n.k===1);open(WHORL,1500);for(const n of P)for(const[d,k]of[[.72,1.25],[1.9,.9]])put(add(n.p,[0,-n.r*d,0]),n.r*k,qaxis([0,1,0],R()*6.28),d<1?2:1,-1,.5,.9);close()}
  // 並べて1本の配列に
  let tot=0;for(const g of G)tot+=g.n;const D=new Float32Array(tot*IF);let at_=0;for(const g of G){g.o=at_;D.set(g.A,at_*IF);at_+=g.n;delete g.A}
  return{D,G,n:tot,trunks,SP,hang}}
@@ -154,4 +156,6 @@ export function lianas(C,F,N,P){const R=rng(4242),m=C.main,L=[],{cast}=probe(F),
  for(let j=0;j<34;j++){let s=HOL[0]+R()*1080;const A0=R()*6.283,e=s+140+R()*330,r=1.0+R()*R()*3.4,ph=R()*6,w=.10+.25*R();let q=[],pd=0;const end=()=>{if(q.length>4)L.push([q,u=>r*(.35+.65*Math.pow(Math.sin(Math.PI*clamp(u,.04,.96)),.5))*(1+.10*Math.sin(u*40+ph)),R(),-1]);q=[]};for(;s<e&&s<HOL[1]-30;s+=9){const a=at(m,s),A=A0+w*Math.sin(s/47+ph)+.12*Math.sin(s/17+ph*2),d=norm([-a.hz*Math.cos(A),Math.sin(A),a.hx*Math.cos(A)]),p=[a.x,a.y,a.z],h=cast(p,d,70);if(!h){end();continue}const D=len(sub(h,p));if(q.length&&Math.abs(D-pd)>7)end();pd=D;q.push(mad(h,d,-r*.30))}end()}
  // 巨木の足もとから地を這う根
  for(const b of P.trunks){const t=b.t;if(b.k!==0&&b.k!==3||t.s<C.L-2&&Math.abs(t.lat)>300||t.s>Z0[2]-40&&t.s<Z0[5]-100)continue;const n=3+(R()*3|0),p0=R()*6.283;for(let j=0;j<n;j++){let an=p0+j/n*6.283+(R()-.5)*.5,x=t.x+Math.cos(an)*t.r*1.15,z=t.z+Math.sin(an)*t.r*1.15;const q=[],r=t.r*(.13+.09*R()),K=6+(R()*6|0),bd=(R()-.5)*.36;for(let i=0;i<=K;i++){const u=i/K;q.push([x,F.height(x,z)+r*(.9*(1-u)*(1-u)+.10)+(i?1.1*Math.sin(i*1.9+j)*(1-u)*r*.22:t.r*.30),z]);an+=bd+(R()-.5)*.35;x+=Math.cos(an)*7.5;z+=Math.sin(an)*7.5}L.push([q,u=>r*(1.25-1.05*u),R(),-1])}}
+ // 綿毛の房を支える茎: 地面から房の下まで。先ほど細く、房の重さで少し傾く
+ for(const n of[...N.R,...N.G.filter(g=>g.k==='pods').flatMap(g=>g.A)]){if(n.k!==1)continue;const[x,y,z]=n.p,g=F.height(x,z),h=y-n.r*.5-g;if(h<4||h>150)continue;const a=R()*6.283,w=h*(.04+.05*R()),q=[];for(let i=0;i<=8;i++){const u=i/8,e=w*(1-u)*(1-u*.4);q.push([x+Math.cos(a)*e+Math.sin(u*5+a)*.5,g-2+(h+2)*u,z+Math.sin(a)*e+Math.cos(u*4+a)*.5])}L.push([q,u=>(.40+h*.006)*(1.3-.7*u),R(),-1])}
  return L}

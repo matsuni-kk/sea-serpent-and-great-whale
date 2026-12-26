@@ -15,7 +15,7 @@ struct VO{@builtin(position)p:vec4f,@location(0)uv:vec2f,@location(1)c:vec4f,@lo
  else if(ty==10){w+=vec3f(F.cr.x,0,F.cr.z)/max(length(F.cr.xz),.1)*c.x*q.a.x*(.6+.5*t)+vec3f(0,(c.y*.5+.5)*q.c.x,0);sz=q.a.x;o.r=vec2f(casSh(rp+vec3f(0,q.c.x*.4,0),vec3f(0),vec2f(3.)),0);}
  else if(ty==11){w+=vec3f(c.x,0,c.y)*sz;o.r=vec2f(casSh(rp+vec3f(0,.5,0),vec3f(0),vec2f(3.)),0);}
  else{let a=q.a.z*6.283+t*(q.a.z-.5)*1.6;let R=mat2x2f(cos(a),sin(a),-sin(a),cos(a));let k=R*c;o.r=vec2f(cos(a),sin(a));w+=(F.cr.xyz*k.x+F.cu.xyz*k.y)*sz;}
- o.p=F.vp*vec4f(w,1);o.uv=c;o.w=w;o.k=vec4f(t,q.a.y,q.a.z,sz);o.c=q.c;let fade=smoothstep(1.5,9.,D-sz*.3);o.c.a*=select(fade,1.,ty==0||ty==8||ty==20);return o;}
+ o.p=F.vp*vec4f(w,1);o.uv=c;o.w=w;o.k=vec4f(t,q.a.y,q.a.z,sz);o.c=q.c;let fade=smoothstep(1.5,9.,D-sz*.3);o.c.a*=select(fade,select(smoothstep(4.,16.,D),mix(1.,smoothstep(.7,2.,D/max(sz,.01)),smoothstep(3.,7.,sz)),ty==8)/* 大きい閃光の板は、カメラが中へ入ると画面全体がかぶるので近いほど薄く */,ty==0||ty==8||ty==20)*select(select(1.,smoothstep(8.,26.,D),ty==0),smoothstep(20.,64.,D),ty==22)/* 風の筋と火花は、目の前では太い棒に見えるので出さない */;return o;}
 ${FS20}
 @fragment fn fs(i:VO)->@location(0)vec4f{let ty=i32(i.k.y);let t=i.k.x;let px=vec2i(i.p.xy);let d=textureLoad(tD,px,0);let zs=select(1e9,F.fx2.x/max(d,1e-9),d>0.);let zv=dot(i.w,F.cf.xyz);var soft=sat((zs-zv)/max(i.k.w*.35,.2));if(ty==11){soft=step(zv,zs+2.);}if(soft<=0.){discard;}let f=fog(i.p.xy*F.res.zw,zv);
  if(ty==20||ty==22){return fs20(ty,i.uv,t,i.c,f.a);}

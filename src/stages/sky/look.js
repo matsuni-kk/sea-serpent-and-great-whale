@@ -29,7 +29,7 @@ function lights(Ls,cx){const{f,cam,s}=cx,g=f.g_;if(!g||!SC)return;const c0=cam.p
  /* 天空艦: 太陽が艦の向こうにあるので、こちらを向いた船腹を、雲の照り返しに見立てた青い光で起こす */const T=g.T||null;if(f.X&&T){const r=cross(T[0][1],T[0][2]),d=dot(sub(f.p,T[0][0]),r)>0?1:-1,k=1-.6*sat((f.X.act==='die'?f.X.t:0)/4);for(const[u,y,o]of[[-165,30,95],[-55,14,95],[60,8,95],[175,4,80]])Ls.push({p:onShip(T[u<0?0:1],[u,y,d*o]),r:250,c:mul([.50,.60,1],FILL*k*(f.X.sec>1?.6:1))})}
  for(const e of f.E.filter(e=>RIMK[e.k]&&e.hp>0&&!e.nw&&!e.gone&&dist(e.p,c0)<420).sort((a,b)=>dist(a.p,c0)-dist(b.p,c0)).slice(0,10))rim(e.p,Math.max(7,e.rad||7)*RIMK[e.k],k0);
  GL||=SC.flatMap(([k,p,q,,,far])=>(GLOW[k]||[]).map(o=>({p:add(p,qrot(q,o)),r:o[3],k:o[4]})));const A=[];for(const l of GL){const d=sub(l.p,c0);if(dot(d,f.f)>-40&&dot(d,d)<360000)A.push([dot(d,d),l])}A.sort((a,b)=>a[0]-b[0]);const kk=lerp(1,.42,z[0]);for(const[,l]of A.slice(0,16)){if(Ls.length>=60)break;Ls.push({p:l.p,r:l.r,c:mul([2100,980,320],l.k*kk)})}}
-export default{id:'sky',big:{skyship:{det:.25,col:0,sw:[300,700]},sky_manta:{max:16,tex:'sky_foes',det:.2,col:0,sw:[70,190]},sky_rotor:{max:6,tex:'sky_foes',det:.2,col:0,sw:[90,240]},sky_jelly:{max:6,tex:'sky_foes',det:.2,col:0,sw:[90,240]}},title:'雲の上　雷雲と天空艦',win:'天空艦を墜とした',sun:SUN,sune:22,sunc,cs:[62,260,1100],gpu:CloudDraw,shader,flash,meshes:build,indoor:()=>false,canyon:()=>false,expo:cx=>expoAt(cx.f?.X?Z.boss:cx.f?.s||0),grade:cx=>[key(EX,cx.f?.X?Z.boss:cx.f?.s||0,2),.5,.6,1],lights,
+export default{id:'sky',big:{skyship:{max:2,det:.25,col:0,sw:[300,700]},sky_manta:{max:16,tex:'sky_foes',det:.2,col:0,sw:[70,190]},sky_rotor:{max:6,tex:'sky_foes',det:.2,col:0,sw:[90,240]},sky_jelly:{max:6,tex:'sky_foes',det:.2,col:0,sw:[90,240]}},title:'雲の上　雷雲と天空艦',win:'天空艦を墜とした',sun:SUN,sune:22,sunc,cs:[62,260,1100],gpu:CloudDraw,shader,flash,meshes:build,indoor:()=>false,canyon:()=>false,expo:cx=>expoAt(cx.f?.X?Z.boss:cx.f?.s||0),grade:cx=>[key(EX,cx.f?.X?Z.boss:cx.f?.s||0,2),.5,.6,1],lights,
  why:{落雷:'帯電が満ちる前に放つ',雷の柱:'光る柱が落ちる前に、横へ離れる',体:'編隊の間を抜ける',時間切れ:'避雷針へ帯電した一撃を通すと、盾が落ちる'},
  marks:(f,win)=>[{n:'雷雲',s:Z.storm,done:f.s>Z.climb||win,on:f.s>Z.storm&&f.s<Z.climb},{n:'夕日の雲海',s:Z.gold,done:f.s>Z.boss||win,on:f.s>Z.gold&&f.s<Z.boss},{n:'天空艦',s:Z.boss,done:win,on:!!f.X}],
  // 初めての場面でだけ、1行
@@ -104,11 +104,11 @@ export default{id:'sky',big:{skyship:{det:.25,col:0,sw:[300,700]},sky_manta:{max
   case'strike':{const p=e.p;if(flash(time,add(p,[0,60,0]),1.1,300))gd.fl=Math.max(gd.fl,e.self?.14:.05);fx.light(p,[8000,7200,5600],150,.16);if(e.self){ARC.push({a:add(p,[S()*20,190,S()*20]),b:p,t:0});fx.sparks(p,50,f.up,120,WARM,90)}else fx.sparks(f.P(e.s,e.l,-14),20,f.up,90,WARM,70);sh(e.self?.9:.45);break}
   case'reveal':flash(time,add(e.p,add(mul(f.f,190),mul(f.rt,Math.sign(e.l)*130))),1.25,460,[.72,.84,1]);K.st={a:add(e.p,add(mul(f.f,210),[0,190,0])),b:add(e.p,add(mul(f.f,170),[S()*60,-90,0])),t:time};sh(.3);break;
   case'shieldfall':flash(time,e.p,.8,300,[.62,.82,1]);fx.shock(e.p,170,.6,1.6);fx.shock(e.p,90,.4,1.2);for(let i=0;i<14;i++)bolt(fx,e.p,add(e.p,mul(norm(sph()),70+R_()*50)),{w:.5,k:1.4,n:5,j:.16});sh(.9);break;
-  case'secfall':for(let i=0;i<6;i++)fx.X.at(i*.11,()=>fx.X.boom(add(e.p,mul(sph(),34)),1+R_(),mul(f.f,f.vs*.6),{air:1}));sh(.9);break;
-  case'blow':fx.X.boom(e.p,1.2*e.k,mul(f.f,f.vs*.5),{air:1});sh(.4);break;
-  case'break':fx.X.boom(e.p,2.6,mul(f.f,f.vs*.5),{air:1});flash(time,e.p,1.4,420);sh(1);break;
+  case'secfall':for(let i=0;i<6;i++)fx.X.at(i*.11,()=>fx.X.boom(add(add(e.p,mul(norm(sub(e.p,f.p)),46)),mul(sph(),34)),1+R_(),mul(f.f,f.vs*.6),{air:1}));sh(.9);break;
+  case'blow':fx.X.boom(e.p,1.0*e.k,mul(f.f,f.vs*.92),{air:1});sh(.4);break;/* 艦と一緒に流す: 置き去りにすると、煙が自機の通り道へ来て、折れる艦が見えない */
+  case'break':fx.X.boom(e.p,1.9,mul(f.f,f.vs*.95),{air:1});flash(time,e.p,1.4,420);sh(1);break;
   case'gunfire':if(e.i===9&&f.X)f.X.core.b_t=0;break;
-  case'part':plates(fx,e.p,mul(f.f,(f.vs||0)*.7),e.k==='rod'?14:26,e.k==='rod'?1.6:2.4,80);fx.X.boom(e.p,e.k==='rod'?1.0:1.6,mul(f.f,(f.vs||0)*.7),{air:1});break;
+  case'part':plates(fx,e.p,mul(f.f,(f.vs||0)*.7),e.k==='rod'?14:26,e.k==='rod'?1.6:2.4,80);fx.X.boom(e.p,e.k==='rod'?1.0:e.k==='core'?1.2:1.6,mul(f.f,(f.vs||0)*(e.k==='core'?.97:.7)),{air:1});break;
   case'kill':{const q=SIZE[e.k];if(!q||e.bo)break;const v=mul(e.v||O3,.5);plates(fx,e.p,v,e.k==='zep'?46:e.k==='saber'?9:6,q*.8,e.k==='zep'?90:75);if(e.k==='zep'){for(let i=0;i<8;i++)fx.X.at(.05+i*.09,()=>fx.X.boom(add(mad(e.p,v,.05+i*.09),[S()*12,S()*10,S()*30]),.8+R_()*.7,v,{air:1,few:1}));fx.X.boom(e.p,1.9,v,{air:1});sh(.9)}break}}},
 };
 let ARC=[];

@@ -27,6 +27,20 @@ fn fxs(k:i32,i:VO,s:f32,f:f32)->vec4f{
  if(k==22){let a=i.c.a;let old=1-a;let y=i.uv.y;let n=textureSampleLevel(tNoise,sR,vec2f(y*.011+i.k.y,i.k.y*2.+old*.12),0.).r-.5;let n2=textureSampleLevel(tNoise,sR,vec2f(y*.045,i.uv.x*.16+i.k.y*3.),0.).g;let n3=textureSampleLevel(tNoise,sR,vec2f(y*.13,i.uv.x*.35-i.k.y),0.).b;
   let x=i.uv.x*1.15+n*1.5*old+(n2-.5)*1.1*old;let b=sat(1-x*x);let sm=pow(b,1.2)*smoothstep(0.,.35,a)*smoothstep(.22+.30*old,.62+.25*old,n2*.6+n3*.4+b*.25)*(.62+.36*a);let p=i.w+F.cam.xyz;let ir=textureSampleLevel(tIrr,sC,vec3f(0,1,0),0.).rgb*skyVis(p);
   let c=vec3f(.46,.44,.42)*(F.sunc.rgb*farSh(p)*cloudSh(p)*.24*(1.1-.45*x)*(.5+n2)+ir*.62)+vec3f(1.,.40,.10)*7.*pow(a,14.)*b;let nr=s*smoothstep(3.,14.,length(i.w));return vec4f(c*sm*nr,sm*nr);}
+ // 24=自機の弾。uv.y=末端からの距離m c.a=帯の半幅m k.y=弾の長さm。まわりを少し沈めてから光らせ、明るい空でも線が立つ
+ if(k==24){let W=i.c.a;let L=max(i.k.y,.01);let y=i.uv.y;let v=sat(y/L);let mg=max(i.c.r,max(i.c.g,i.c.b));let hue=i.c.rgb/max(mg,1e-4);let deep=pow(hue,vec3f(1.9));let px=fwidth(i.uv.x)*W*.7;let T=F.cam.w;
+  let d=length(vec2f(i.uv.x*W,y-clamp(y,0.,L)));let n=textureSampleLevel(tNoise,sR,vec2f(y*.021-T*7.,i.uv.x*.6+L*.1),0.);let r=W*.082*mix(.10,1.,pow(v,.9))*(.86+.30*n.r);let rp=sqrt(r*r+px*px);let dim=r/rp;let q=d/rp;
+  let tl=smoothstep(0.,.62,v);let core=exp(-q*q*q*.8)*dim;let sh=exp(-pow(max(q-.45,0.)/1.75,1.4))*dim;let e=sat(1-d/W);let ha=e*e*e*e*(.35+.65*tl);
+  let c=mix(hue,vec3f(1),.78)*core*(9.+17.*v*v)*(.20+.80*tl)+deep*sh*(6.5+5.*n.g)*tl+deep*ha*1.7;let nr=smoothstep(3.,16.,length(i.w));return vec4f(c*mg*s*nr,sat(sh*.55+ha*.22)*sat(mg)*tl*s*nr);}
+ // 25=弾が通った跡の光。細い線が時間とともに揺れ、放電のように折れて、ちぎれて消える。c.a=残りの強さ uv.y=撃った所からの距離m
+ if(k==25){let a=sat(i.c.a);let old=1-a;let y=i.uv.y;let tk=floor(F.cam.w*34.)*.371+i.k.y;let px=fwidth(i.uv.x)*.7;let n=textureSampleLevel(tNoise,sR,vec2f(y*.013+i.k.y,tk*.13),0.);let n2=textureSampleLevel(tNoise,sR,vec2f(y*.055+tk,tk*.7),0.);
+  let j=((n.r-.5)*1.1+(n2.r-.5)*.75)*old*1.5;let x=i.uv.x-j;let r=mix(.13,.05,old);let rp=sqrt(r*r+px*px);let dim=r/rp;let cut=smoothstep(old*.80-.10,old*.80+.10,n2.g*.55+n.b*.45);let hue=i.c.rgb;let deep=pow(hue,vec3f(1.9));let q=x/rp;
+  let b=exp(-pow((i.uv.x+j*1.7-(n2.b-.5)*.5)/(.05+px),2.))*step(.60,n.g)*smoothstep(.15,.5,old)*(1-old);let nr=s*smoothstep(4.,16.,length(i.w));
+  return vec4f((mix(hue,vec3f(1),.55*a)*exp(-q*q)*dim*(1.6+9.*a*a)*cut+mix(hue,vec3f(1),.4)*b*7.+deep*pow(sat(1-abs(i.uv.x)),3.)*(.12+1.1*a*a)*cut)*sat(a*3.)*nr,0);}
+ // 26=噴射の流れ。機体の後ろに残り、細い筋に裂けながら広がって消える
+ if(k==26){let a=sat(i.c.a);let old=1-a;let y=i.uv.y;let T=F.cam.w;let n=textureSampleLevel(tNoise,sR,vec2f(y*.014+i.k.y,i.k.y*3.),0.).r-.5;let n2=textureSampleLevel(tNoise,sR,vec2f(y*.034+i.k.y*2.,i.uv.x*.20+old*.2),0.);let n3=textureSampleLevel(tNoise,sR,vec2f(y*.10-T*.6,i.uv.x*.55),0.).b;
+  let x=i.uv.x*(1.+.2*old)+n*1.6*old+(n2.r-.5)*.8*old;let ax=abs(x);let hue=i.c.rgb;let deep=pow(hue,vec3f(1.7));let hot=pow(a,5.);let body=pow(sat(1-ax),1.6)*smoothstep(.20+.42*old,.56+.36*old,n2.g*.6+n3*.4);
+  let ln=exp(-pow((x-(n2.b-.5)*.9*old)/(.10+.10*old),2.))*(.4+n3);let nr=s*smoothstep(3.,15.,length(i.w));return vec4f((deep*body*(1.3*a*a*a+.10*a)+hue*ln*(1.9*a*a*a)+mix(hue,vec3f(1),.4)*exp(-x*x*22.)*pow(a,9.)*5.)*nr,0);}
  return vec4f(0);}`;
 // --- 歪み: 噴射の陽炎 ---
 export const HAZE=/*wgsl*/`
@@ -40,6 +54,9 @@ fn smask(uv:vec2f)->f32{let s=F.sg[3];let a=vec2f(F.out.x/F.out.y,1.);let e=leng
 export const JLIT=/*wgsl*/`
 fn onJet(p:vec3f)->bool{if(F.fx2.y<.5){return false;}let q=p-F.jet.xyz;let u=F.jetu.xyz;let h=dot(q,u);return dot(q,q)<90.&&abs(dot(q,cross(F.jetf.xyz,u)))<7.&&h>-2.2&&h<4.8;}
 fn jsrc(k:i32)->bool{let e=L[k].p.xyz-(F.jet.xyz-F.jetf.xyz*12.5);return dot(e,e)<14.;}
+const JR=1.;
+// 機体の縁取り: 向こう側の空と、その場所で一番明るい向きの光が、浅い角度の面だけを細く照らす。暗い場所でも翼の形が読めるようにする
+fn jrim(n:vec3f,v:vec3f,nv:f32,ao:f32)->vec3f{let k=pow(1-nv,3.2)*(.30+.70*sat(n.y*.7+.5));let a=textureSampleLevel(tIrr,sC,vec3f(0,1,0),0.).rgb+textureSampleLevel(tIrr,sC,normalize(-v+vec3f(0,.4,0)),0.).rgb;let l=max(lum(a),1e-4);return a/l*(.35*l+.10)*k*(.4+.6*ao)*JR;}
 fn jlit(p:vec3f,n:vec3f,ao:f32)->vec3f{let f=F.jetf.xyz;let u=F.jetu.xyz;let r=cross(f,u);let q=p-F.jet.xyz;let b=vec3f(dot(q,r),dot(q,u),-dot(q,f));let m=vec3f(dot(n,r),dot(n,u),-dot(n,f));
  let rear=smoothstep(2.4,7.0,b.z);if(rear<=0.){return vec3f(0);}var c=0.;
  for(var i=0;i<2;i++){let a=vec3f(select(-1.28,1.28,i==1)-b.x,-.1-b.y,max(8.4-b.z,.9));let d2=dot(a,a);let l=a/sqrt(d2);let w=sat((dot(m,l)+.9)/1.9);c+=w*sqrt(w)/(d2+12.);}

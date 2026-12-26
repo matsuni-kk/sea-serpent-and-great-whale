@@ -152,7 +152,7 @@ export function shader(n,c,{swap,rep,has},C){
  // 空気がないので、火花も砂も減速せず、低い重力の弧を描く
  if(n==='PSIM')c=rep(c,'let n=textureSampleLevel(tVol','if(ty==0||ty==20){dr=0.;gr=-9.;tb=0.;}let n=textureSampleLevel(tVol');
  // 減速しない火花は目の前まで届くので、近い物ほど薄くする
- if(n==='PDRAW')c=rep(c,'o.c.a*=select(fade,1.,ty==0||ty==8||ty==20);','o.c.a*=select(fade,select(1.,smoothstep(10.,48.,D),ty==0||ty==20),ty==0||ty==8||ty==20);');
+ if(n==='PDRAW')c=rep(c,'select(smoothstep(4.,16.,D),','select(smoothstep(10.,48.,D),');
  if(n==='BAKE_SKY')c=swap(c,'main',CUBE);
  if(n==='TERRAIN'){const m=C.main,X=s=>at(m,s).x;c=swap(c,'fs',TER.replaceAll('MX0',X(3400).toFixed(1)).replaceAll('MX1',X(7500).toFixed(1)))}
  if(n==='PROPS'){c=rep(c,'@fragment fn fs(i:VO)->GO{',MAT+VSB+'@fragment fn fs(i:VO)->GO{');c=rep(c,'else if(m>=80){let q=mat2(m,i,n);','else if(m>=120||(m>=9&&m<=19)){let q=mm(m,i,n);c=q.c;n=q.n;r=q.r;me=q.me;em=q.em;ao=q.ao;tr=q.tr;id=select(.2,.75,m==124||m==12);}\n else if(m>=80){let q=mat2(m,i,n);')}

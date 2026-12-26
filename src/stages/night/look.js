@@ -65,7 +65,7 @@ const shaft=(fx,p,d,L,w0,w1,c,al)=>{const s=norm(cross(d,sub(p,fx.r.cam)));for(c
 const jetp=(cx,p,v,w)=>cx.dt>0&&cx.fx.p(8,p,v,.024,w,0,HOT,9);
 const HINT={sub:'青白い変電塔を撃つと　砲台が黙る',crawl:'停電させると　壁のクモが落ちる',dark:'灯りが消えた　縞の光る梁をよける',lamp:'探照灯に照らされると狙われる',boss:'鉄塔の変圧器を撃つと　つながる守りが消える',cut:'守りが消えた　いま撃つ',top:'登り切られた　塔が折れる前に落とせ'};
 const MOB=looks({put,cone,lit,jetp,arcs});
-export default{id:'night',title:'夜の都市　停電と摩天楼',win:'塔登りを撃ち落とした',sun:MOON,sune:9,sunc,cs:[70,300,900],dust:[.12,.12,.13],grav:16,indoor:()=>false,canyon:()=>false,chg:.42,shader,gpu:NightGpu,
+export default{id:'night',title:'夜の都市　停電と摩天楼',win:'塔登りを撃ち落とした',sun:MOON,sune:9,sunc,cs:[70,300,900],dust:[.12,.12,.13],smoke:{c:[2.7,3.1,4.0],den:.68,L:.75},grav:16,indoor:()=>false,canyon:()=>false,chg:.42,shader,gpu:NightGpu,
  // 露出。暗い塊を6割残し、光だまりだけを明るくする。区域ごとの値は 測定.md
  expo:cx=>{const f=cx.f,D=f?.g_?.D||0;return expoAt(f?f.mode==='ring'?ZS.end:f.s:0)*(1+.8*D)},grade:()=>[1.4,.2,.5,1],
  why:{梁:'停電中は、縞の帯だけが梁の場所を教える。早めに上か下へ',柱:'柱は左右どちらかへ早めに寄る',ケーブル:'赤い玉の並びがケーブルの高さ',落雷:'縦の光の筋が出た所から、横へ離れる',塔が折れた:'登り切られる前に落とす。変圧器を撃って停電させると、登りが遅くなる'},
@@ -96,7 +96,7 @@ export default{id:'night',title:'夜の都市　停電と摩天楼',win:'塔登�
   for(let i=0;i<3;i++)sunc[i]=[.10,.14,.21][i]*A[5]*1.3+[3.4,4.3,5.6][i]*B;
   trains(cx);cars(cx);rampCars(cx);ghost(cx);if(f.mode==='ring'||f.s>ZS.end-1900)masts(f,f.X||g.bs,cx,put);if(!f.X&&(g.bs||GX))climber(g.bs||GX,cx,put);
   // 残骸: 傾いて燃える
-  for(const w of WR){w.t+=dt;put('sub',add(w.p,[0,-2.4*sat(w.t*1.6),0]),qmul(w.q,qaxis([.5,0,.86],.42*sat(w.t*1.3))),1,[.42,.4,0,0],w.id);if(dt>0&&R_()<.6){fx.p(2,add(w.p,[S()*3,3,S()*3]),[S()*4,12+R_()*8,S()*4],1.4+R_(),3+R_()*3,2.4,[.07,.07,.08],.75);if(R_()<.4)fx.p(1,add(w.p,[S()*3,1+S()*3,S()*3]),[S()*4,9,S()*4],.5+R_()*.3,1.6,1.4,[.2,.2,.2],.8)}if(R_()<.18)fx.sparks(add(w.p,[S()*3,S()*4,S()*3]),5,[0,-1,0],34,[.7,.88,1],44)}WR=WR.filter(w=>w.t<12);
+  for(const w of WR){w.t+=dt;put('sub',add(w.p,[0,-2.4*sat(w.t*1.6),0]),qmul(w.q,qaxis([.5,0,.86],.42*sat(w.t*1.3))),1,[.42,.4,0,0],w.id);const sm=1-.72*CURT;if(dt>0&&R_()<.6*(1-.5*CURT)){fx.p(2,add(w.p,[S()*3,3,S()*3]),[S()*4,12+R_()*8,S()*4],(1.4+R_())*(1-.4*CURT),3+R_()*3,2.4*(1-.5*CURT),[.07,.07,.08],.75*sm);if(R_()<.4)fx.p(1,add(w.p,[S()*3,1+S()*3,S()*3]),[S()*4,9,S()*4],.5+R_()*.3,1.6,1.4,[.2,.2,.2],.8)}if(R_()<.18)fx.sparks(add(w.p,[S()*3,S()*4,S()*3]),5,[0,-1,0],34,[.7,.88,1],44)}WR=WR.filter(w=>w.t<12);
   if(dt>0){// 通りの湯気と、梁の反射板を照らす前の灯り
    if(z!==5&&f.mode==='rail'&&R_()<dt*22){const q=pos(C,f.s+90+R_()*380,(R_()<.5?-1:1)*(front(C,f.s+200)>0?Math.min(40,front(C,f.s+200)-14):30)*(.5+.5*R_()),5.2);fx.p(2,q,[S()*1.5,3+R_()*4,S()*1.5],2.4+R_(),4+R_()*5,2.6,[.55,.55,.55],.16)}
    if(z===4||z===3)for(const[s,e]of COOL)if(s-f.s<1100&&s-f.s>-60&&R_()<dt*7){const q=pos(C,s,e*(front(C,s)+52),4.6+COOLH);fx.p(2,[q[0]+S()*14,q[1],q[2]+S()*14],[3+S()*2,13+R_()*5,S()*3],4.5+R_()*1.5,17+R_()*6,10,[.30,.34,.39],.34)}
@@ -121,14 +121,14 @@ export default{id:'night',title:'夜の都市　停電と摩天楼',win:'塔登�
   case'bump':fx.sparks(e.p,46,mul(f.f,-1),90,[1,.66,.34],70);fx.shock(e.p,50,.3,1);sh(.9);break;
   case'step':if(X)sh(.16);break;
   case'shield':fx.p(8,mad(e.p,norm(sub(f.p,e.p)),8),Z,.12,17,.4,ARC,2.6);break;
-  case'part':fx.X.boom(e.p,1.9,Z,{air:1});fx.shock(e.p,190,.6,1.4);for(let i=0;i<5;i++)fx.X.at(.1+i*.11,()=>fx.X.boom(add(e.p,mul(sph(),13)),.6+R_()*.5,Z,{air:1,few:1}));sh(1);break;
+  case'part':fx.X.boom(e.p,1.5,Z,{air:1,den:.5,L:.45});fx.shock(e.p,190,.6,1.4);for(let i=0;i<5;i++)fx.X.at(.1+i*.11,()=>fx.X.boom(add(e.p,mul(sph(),13)),.6+R_()*.5,Z,{air:1,few:1,den:.5,L:.45}));sh(1);break;
   case'slip':for(let i=0;i<30;i++){const a=R_()*6.283;fx.sparks([X.o[0]+Math.cos(a)*25,X.y+S()*40,X.o[2]+Math.sin(a)*25],6,[0,1,0],70,[1,.66,.34],60)}sh(1.1);break;
   case'tear':fx.dust(e.p,3,[.13,.13,.13],9);fx.sparks(e.p,20,[0,-1,0],50,[1,.7,.4],40);break;
   case'charge':fx.p(8,e.p,Z,.4,22,.3,ARC,2);break;
   case'bolt':flash(.8,Math.atan2(e.p[2]-cam.p[2],e.p[0]-cam.p[0]));fx.light(e.p,[4200,7600,11000],150,.2);sh(.5);break;
   case'stun':fx.shock(e.p,170,.6,1.3);fx.sparks(e.p,60,[0,1,0],80,[.7,.9,1],70);sh(.7);break;
-  case'bare':fx.shock(e.p,150,.6,1.2);for(let i=0;i<4;i++)fx.X.at(i*.12,()=>fx.X.boom(add(e.p,mul(sph(),17)),.8,Z,{air:1,few:1}));sh(.8);break;
-  case'blow':fx.X.boom(e.p,e.k,Z,{air:1,few:1});sh(.4);break;
+  case'bare':fx.shock(e.p,150,.6,1.2);for(let i=0;i<4;i++)fx.X.at(i*.12,()=>fx.X.boom(add(e.p,mul(sph(),17)),.8,Z,{air:1,few:1,den:.5,L:.45}));sh(.8);break;
+  case'blow':fx.X.boom(e.p,e.k,Z,{air:1,few:1,den:.5,L:.45});sh(.4);break;
   case'snap':for(let i=0;i<9;i++)fx.X.at(i*.09,()=>fx.X.boom(add(e.p,[S()*26,i*8-40,S()*26]),1.7+R_(),Z,{air:1}));fx.shock(e.p,420,1,1.7);fx.light(e.p,[20000,14000,8000],420,.8);sh(1.6);break;
   case'break':fx.X.boom(e.p,4.2,Z,{});for(let i=0;i<12;i++){const a=i*.5236;fx.X.at(.05+i*.06,()=>fx.X.boom(add(e.p,[Math.cos(a)*(40+i*3),S()*16,Math.sin(a)*(40+i*3)]),1.6,Z,{air:1}))}fx.shock(e.p,520,1.1,1.8);fx.light(e.p,[26000,16000,8000],460,.9);sh(1.6);break}},
  // 効果音。合成ずみの音の高さと重ね方を変えて作る

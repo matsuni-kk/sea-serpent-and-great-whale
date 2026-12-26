@@ -34,18 +34,18 @@ fn nzm(p:vec2f,s:f32)->vec4f{return textureSampleLevel(tNoise,sR,p,max(0.,log2(g
   if(D<480.){let f=1-smoothstep(260.,480.,D);let q2=tri(2,p.zyx+vec3f(3.1,1.7,8.3),n.zyx,px.zyx,py.zyx,1./12.7,1.35,vec2f(.21));let k=f*.62;c=mix(c,c*q2.c/CA,k);h=mix(h,q2.h,.55*f);N=normalize(N+(q2.n.zyx-n)*.95*f);}
   if(D<90.){let q2=tri(2,p,n,px,py,1./2.9,.8,vec2f(.3));let f=1-smoothstep(35.,90.,D);c*=mix(1.,lum(q2.c)*3.05,.6*f);h=mix(h,q2.h,.3*f);N=normalize(N+(q2.n-n)*.7*f);}}
  let tr_=c/CA;var d=mix(vec3f(lum(tr_)),tr_,.14);d=pow(max(d,vec3f(.02)),vec3f(1.55));
- let tw=select(p.x,p.z,abs(n.x)>abs(n.z));let s1=nzm(vec2f(tw*.021+nm.r*.12,p.y*.0017+.2),.021);let s2=nzm(vec2f(tw*.093,p.y*.0042+.6),.093);let lf=1-smoothstep(.5,2.5,fw);
+ let tw=select(p.x,p.z,abs(n.x)>abs(n.z));let s1=nzm(vec2f(tw*.021+nm.r*.35,p.y*.009+nn_.g*.10+.2),.021);let s2=nzm(vec2f(tw*.093+nn_.r*.3,p.y*.045+.6),.093);let lf=1-smoothstep(.5,2.5,fw);
  var ao=i.ao;var rough=.86-h*.08;var gl=0.;
  // ---- 六角の柱 ----
  let hy=p.y+(nm.g-.5)*9.;let yb=fract(hy/46.);let ent=smoothstep(.60,.66,yb)*(1-smoothstep(.84,.88,yb))*.40;var rk:vec3f;
  let colm=(1-zA)*(1-zT)*(1-zR)*(1-zP*.25)*(1-zK*.8);
  var b0=mix(vec3f(.036,.038,.045),vec3f(.112,.110,.115),nm.r*.8+.2*nf.g)*mix(vec3f(1),d,mix(.85,.45,colm*wall));var gp=0.;
- if(colm>.01){let R=2.0;let lw=nzl(vec2f(p.y*.004+p.x*.006,p.z*.006));let qx=(p.xz+(lw.rg-.5)*2.4+(nn_.rg-.5)*4.*ent)/vec2f(R,R*.866);let r0=round(qx.y);let odd=abs(r0-2.*round(r0*.5));let cx=round(qx.x-odd*.5)+odd*.5;var bp=vec2f(cx,r0);var bd2=9.;var sd2=9.;for(var a_=-1;a_<=1;a_++){for(var b_=-1;b_<=1;b_++){let ry=r0+f32(b_);let oo=abs(ry-2.*round(ry*.5));let cc=vec2f(round(qx.x-oo*.5)+oo*.5+f32(a_),ry);let e=(cc-qx)*vec2f(R,R*.866);let dd=dot(e,e);if(dd<bd2){sd2=bd2;bd2=dd;bp=cc;}else if(dd<sd2){sd2=dd;}}}
-  let ed=(sqrt(sd2)-sqrt(bd2));let cf=1-smoothstep(.24,.80,fw);let hc=hv3(i32(bp.x*2.),i32(bp.y),i32(floor(hy/46.)));let dir=(qx-bp)*vec2f(1.,.866);let colw=wall*(1-.55*ent)*colm;
-  let an=atan2(dir.y,dir.x);let sa_=(floor(an/1.0472)+.5)*1.0472;let fd=vec2f(cos(sa_),sin(sa_));let nc=vec3f(mix(n.x,fd.x,.50*colw*cf),n.y*.8+(hc.x-.5)*.12,mix(n.z,fd.y,.50*colw*cf));
-  gp=(1-smoothstep(.02,.13+fw*.8,ed))*colw*mix(.35,1.,cf);let jl=2.6+hc.x*5.;let jy=crack((fract(p.y/jl+hc.y)-.5)*jl,.03,fw)*cf*colw*step(.5,hc.z);
-  b0*=mix(1.,mix(.55,1.45,hc.y*cf+.5*(1-cf)),colm);let rb=smoothstep(.90,.93,yb+(nn_.b-.5)*.05)*(1-smoothstep(.985,1.,yb))*smoothstep(.40,.62,nm.b+.1);b0=mix(b0,vec3f(.115,.040,.026)*d,rb*.8*colm);
-  b0*=1-gp*.84;b0*=1-jy*.70;N=normalize(mix(N,normalize(nc+(N-n)*.42),colm));ao*=1.-.65*gp;}
+ if(colm>.01){let R=4.8;let lw=nzl(vec2f(p.y*.004+p.x*.006,p.z*.006));let qx=(p.xz+(lw.rg-.5)*1.6+(nn_.rg-.5)*4.*ent)/vec2f(R,R*.866);let r0=round(qx.y);let odd=abs(r0-2.*round(r0*.5));let cx=round(qx.x-odd*.5)+odd*.5;var bp=vec2f(cx,r0);var bd2=9.;var sd2=9.;for(var a_=-1;a_<=1;a_++){for(var b_=-1;b_<=1;b_++){let ry=r0+f32(b_);let oo=abs(ry-2.*round(ry*.5));let cc=vec2f(round(qx.x-oo*.5)+oo*.5+f32(a_),ry);let e=(cc-qx)*vec2f(R,R*.866);let dd=dot(e,e);if(dd<bd2){sd2=bd2;bd2=dd;bp=cc;}else if(dd<sd2){sd2=dd;}}}
+  let ed=(sqrt(sd2)-sqrt(bd2));let cf=1-smoothstep(.55,1.9,fw);let hc=hv3(i32(bp.x*2.),i32(bp.y),i32(floor(hy/46.)));let dir=(qx-bp)*vec2f(1.,.866);let colw=wall*(1-.55*ent)*colm;
+  let an=atan2(dir.y,dir.x);let sa_=(floor(an/1.0472)+.5)*1.0472;let fd=vec2f(cos(sa_),sin(sa_));let nc=vec3f(mix(n.x,fd.x,.72*colw*cf),n.y*.8+(hc.x-.5)*.12,mix(n.z,fd.y,.72*colw*cf));
+  gp=(1-smoothstep(.03,.22+fw*.8,ed+(h-.5)*.35))*colw*mix(.35,1.,cf);let jl=3.2+hc.x*5.2;let jq=(p.y+dot(dir,vec2f(hc.z-.5,hc.y-.5))*1.6)/jl+hc.y+.5;let hj=hv3(i32(bp.x*2.),i32(bp.y),i32(floor(jq))+77);let jy=crack((fract(jq)-.5)*jl+(h-.5)*.6,.16,fw)*colw*mix(.4,1.,cf);let chip=smoothstep(.62,.80,hj.z)*colw;
+  b0*=mix(1.,mix(.60,1.35,hc.y*cf+.5*(1-cf)),colm)*mix(1.,.50+1.0*hj.x,colw*mix(.45,1.,cf));let pit=smoothstep(.50,.30,h)*colm*wall;b0*=1-.45*pit;let rb=smoothstep(.90,.93,yb+(nn_.b-.5)*.05)*(1-smoothstep(.985,1.,yb))*smoothstep(.40,.62,nm.b+.1);b0=mix(b0,vec3f(.115,.040,.026)*d,rb*.8*colm);
+  b0*=1-gp*.84;b0*=1-jy*.70;N=normalize(mix(N,normalize(nc+(N-n)*.95+vec3f(hj.x-.5,(hj.y-.5)*1.3,hj.z-.5)*.34*colw*mix(.4,1.,cf)),colm));ao*=1.-.45*jy-.25*chip;ao*=1.-.65*gp;}
  // 鉄さび・水と硫黄の筋
  b0=mix(b0,vec3f(.120,.050,.028)*d,smoothstep(.62,.78,s1.b*.7+s2.g*.3)*.5*(1-gp));let wetb=smoothstep(.50,.68,s1.g+s2.r*.2-.06)*wall;b0*=mix(1.,.50,wetb*.8*(1-zA));rough=mix(rough,.40,wetb*.7);
  rk=b0;

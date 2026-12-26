@@ -12,7 +12,7 @@ const make=c=>{const R=c.sampleRate,buf=(sec,f)=>{const n=R*sec|0,b=c.createBuff
  const thud=s=>buf(1.5,(d,n)=>{const r=rng(s);let p=0,a=0,b=0;for(let i=0;i<n;i++){const t=i/R,w=r()*2-1;p+=(31+86*Math.exp(-t*13))/R;a+=(w-a)*.045;b+=(a-b)*.05;d[i]=Math.tanh(Math.sin(6.2832*p)*Math.exp(-t*4.2)*1.7+b*22*Math.exp(-t*2.3)*Math.min(1,t*16)+a*5*Math.exp(-t*36))}});
  return{kn:[knock(1,188,.42),knock(2,214,.40),knock(3,168,.46),knock(4,236,.38)],kb:[knock(7,84,.95),knock(8,97,.90)],pt:[patter(11),patter(12),patter(13)],co:coil(1.55,4.2),cl:coil(3.4,6.4),th:[thud(21),thud(22)]}};
 const ok=au=>{if(!au.m||au.mute||au.c?.state!=='running')return false;B||=make(au.c);return true};
-const play=(au,b,{g=.4,r=1,pan=0,delay=0,lp=0}={})=>{const c=au.c,s=c.createBufferSource(),v=c.createGain(),p=c.createStereoPanner();s.buffer=b;s.playbackRate.value=r;v.gain.value=g;p.pan.value=pan;let o=s;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o=s.connect(f)}o.connect(v).connect(p).connect(au.m.sum);s.start(c.currentTime+delay)};
+const play=(au,b,{g=.4,r=1,pan=0,delay=0,lp=0}={})=>{const c=au.c,s=c.createBufferSource(),v=c.createGain(),p=c.createStereoPanner();s.buffer=b;s.playbackRate.value=r;v.gain.value=g;p.pan.value=pan;let o=s;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o=s.connect(f)}o.connect(v).connect(p).connect(au.m.B.world||au.m.sum);s.start(c.currentTime+delay)};
 const one=(au,k,o={})=>{if(ok(au)){const L=B[k];play(au,Array.isArray(L)?L[R_()*L.length|0]:L,{r:.94+R_()*.12,...o})}};
 // 遠い音: 距離を大きく見せて低くこもらせ、聞こえなくならないだけ持ち上げる
 const far=(au,cue,p,o={})=>au.f(cue,p,{near:1.35,...o,g:(o.g||0)+6});

@@ -2,7 +2,7 @@
 // 操作は I={x,y,fire,ms,sp,roll,rh}。x,yは照準の画面位置(-1〜1、上が+)。機体は照準を追って動き、弾は機体から照準の先へ飛ぶ。
 // fire=押している間は撃ち続け、同時に溜まる。離すとチャージ弾。ms=押している間は敵を捕まえ続け、離すとミサイルを一斉に放つ。
 // sp=押している間は大出力ビーム(ゲージが続く限り)。ボスの太い光へ撃ち返すと押し合いになる。roll=回避で弾をはじく。rh=回避を押し続けている → 宙返り。
-import{newWing,stepWing,place}from'./wing.js';import{at}from'./course.js';import{clamp,lerp,sat,smooth,damp,add,sub,mul,mad,dot,cross,norm,len,dist,mix3,qlook,qrot,qmul,qaxis,qslerp,rng}from'./math.js';import{setPiece}from'./layout.js';import{Budget,HOLD,HOLDGAP}from'./feel.js';import{WAVES,MINES,DECK,TEMPO,PM}from'./road.js';
+import{newWing,stepWing,place}from'./wing.js';import{at}from'./course.js';import{clamp,lerp,sat,smooth,damp,add,sub,mul,mad,dot,cross,norm,len,dist,mix3,qlook,qrot,qmul,qaxis,qslerp,rng}from'./math.js';import{serpentIn,serpent}from'./seaserpent.js';import{whaleIn,whale,whalePoint}from'./greatwhale.js';import{setPiece}from'./layout.js';import{Budget,HOLD,HOLDGAP}from'./feel.js';import{WAVES,MINES,DECK,TEMPO,PM}from'./road.js';
 // 面(stages/<id>/world.js)から受け取る物は this.st、表は this.T。何も渡さなければ海の面として、これまでと同じに動く。差し込み口の一覧は stages/面の作り方.md
 export const K={shield:6,AR:290,AD:600,LX:-60,TAN:.545,aimD:280,shotV:820,chgA:.35,chgT:.75,rollT:.55,rollCd:1.15,hitR:3.4,assist:.055,lockR:.23,lockT:.085,blastR:42,bMin:.28,bR:9,bL:950,bD:2.2,loopT:1.7,loopCd:3.4,just:.22,push:.75};
 export const POW=[1,1.6,2.3];
@@ -22,10 +22,6 @@ export const WS=300;
 // ---- ボスの動きの土台 ----
 // 重さのある追従: 狙いが飛んでも、位置・速さ・加速度が続く。o[k]=位置 o.v_[k]=速さ o.a_[k]=加速度。w=ばねの速さ z=減衰 f=外からの力 L=力の立ち上がり
 const foll=(o,k,g,w,dt,z=1,f=0,L=10)=>{o[k]??=0;const V=o.v_,A=o.a_,a=w*w*(g-o[k])-2*z*w*(V[k]||0)+f;A[k]=damp(A[k]||0,a,L,dt);V[k]=(V[k]||0)+A[k]*dt;return o[k]+=V[k]*dt};
-// 通る点と時刻を結ぶ、加速度まで続く曲線。始めと終わりの速さを渡す
-function path_(T,P,v0,v1){const n=T.length,m=P.map(()=>[0,0,0]);for(let k=0;k<3;k++){const c=[],d=[];c[0]=0;d[0]=v0[k];for(let i=1;i<n-1;i++){const a=1/(T[i]-T[i-1]),b=1/(T[i+1]-T[i]),r=3*((P[i][k]-P[i-1][k])*a*a+(P[i+1][k]-P[i][k])*b*b),q=2*(a+b)-a*c[i-1];c[i]=b/q;d[i]=(r-a*d[i-1])/q}m[n-1][k]=v1[k];for(let i=n-2;i>=0;i--)m[i][k]=d[i]-c[i]*m[i+1][k]}
- return t=>{let i=0;while(i<n-2&&t>T[i+1])i++;const h=T[i+1]-T[i],u=(t-T[i])/h,o=[[],[],[]];for(let k=0;k<3;k++){const a=P[i][k],b=P[i+1][k],p=m[i][k]*h,q=m[i+1][k]*h,c3=2*a-2*b+p+q,c2=3*b-3*a-2*p-q;o[0][k]=((c3*u+c2)*u+p)*u+a;o[1][k]=((3*c3*u+2*c2)*u+p)/h;o[2][k]=(6*c3*u+2*c2)/h/h}return o}}
-const BEND=16;const FL=85; // 胴が頭の跡を流れる速さ m/s
 const soft=(x,m)=>m*Math.tanh(x/m);
 export class Fight{
  constructor(C,corr,range,wall,obs,st){this.feel=1;this.fb=new Budget();this.fb.more(st?.stops);this.st=st||{};this.sea=!st||st.id==='sea';if(st?.K)Object.assign(K,st.K);for(const k in st?.units||{}){const u=st.units[k];HP[k]=u.hp;RAD[k]=u.rad;PT[k]=u.pt??100}this.T={WAVES,MINES,DECK,RINGS,SPD,TEMPO:this.sea?TEMPO:[],...st?.road};this.ry=st?.ringY??46;this.C=C;this.ob=obs||[];this.corr=corr;this.range=range;this.wall=wall||(()=>null);const e=at(C.main,C.L-1);this.end=C.L-1;this.AC=[e.x+e.hx*K.AD-e.hz*K.LX,0,e.z+e.hz*K.AD+e.hx*K.LX];this.a0=Math.atan2(-e.hz,-e.hx);this.ev=[];this.reset()}
@@ -52,7 +48,7 @@ export class Fight{
  quat(){const a=this.aimP?norm(sub(this.aimP,this.p)):this.f,x=clamp(dot(a,this.rt),-.7,.7),y=clamp(dot(a,this.up),-.5,.5),f=norm(add(this.f,add(mul(this.rt,x*.62+this.vl*.004),mul(this.up,y*.62+this.vh*.005))));this.jf=f;const q=qlook(f,this.roll+this.spin);return this.la?qmul(qaxis(this.rt,this.la),q):q}
  // 押し合いの間は斜め後ろへ回り、2本の光がぶつかる所を見せる。口は画面の中でゆっくり揺れる
  view(){const v=this.view0(),k=this.ck,m=this.cm;if(this.kb>.002){const g=this.kb*this.kb*(3-2*this.kb)*(1-k);v.p=add(v.p,add(mul(qrot(v.q,[1,0,0]),this.sb*g),add(mul(this.f,-9*g),[0,5*g,0])))}if(!(k>.002)||!m)return v;const a=this.asp||16/9,t=Math.tan(v.fov/2),sd=this.cs,p=add(v.p,add(mul(this.rt,sd*30*k),add(mul(this.f,-12*k),[0,11*k,0]))),x=sd*.34+.12*Math.sin(this.ct*2.3),y=.34+.08*Math.sin(this.ct*3.1),q=qmul(qlook(norm(sub(m,p))),qmul(qaxis([0,1,0],Math.atan(x*t*a)),qaxis([1,0,0],-Math.atan(y*t))));return{p,q:qslerp(v.q,q,k),fov:v.fov}}
- view0(){const asp=this.asp||16/9,sv=this.st.view?.(this,asp);if(sv)return sv;if(this.mode==='rail'){const kl=1-Math.min(.40,.215*asp),kh=.68,lk=this.lp>0?Math.sin(3.1416*sat(1-this.lp/K.loopT)):0,p=add(this.P(this.s-24-9*lk,this.l*kl,this.h*kh),[0,6.6,0]),l=this.P(this.s+105,this.l*kl*.62+this.cx*7,this.h*.42+this.cy*4+4+lk*this.lR*1.6);return{p,q:qlook(norm(sub(l,p)),this.roll*.13),fov:1.0}}
+ view0(){const asp=this.asp||16/9,sv=this.st.view?.(this,asp);if(sv)return sv;if(this.mode==='rail'){const kl=1-Math.min(.40,.215*asp),kh=.68,lk=this.lp>0?Math.sin(3.1416*sat(1-this.lp/K.loopT)):0,p=add(this.P(this.s-24-9*lk,this.l*kl,this.h*kh),[0,6.6,0]),l=this.P(this.s+105,this.l*kl*.62+this.cx*7,this.h*.42+this.cy*4+4+lk*this.lR*1.6);return{p,q:qlook(norm(sub(l,p)),this.roll*.19),fov:1.0}}
   const W=this.W,k=W?W.look:0,kl=1-Math.min(.42,.225*asp),p=add(add(mad(this.o,this.f,-25-9*(this.lp>0?Math.sin(3.1416*sat(1-this.lp/K.loopT)):0)),mul(this.rt,this.l*kl)),[0,7.0+this.h*.66,0]),lk=this.lp>0?Math.sin(3.1416*sat(1-this.lp/K.loopT)):0,t=W?mix3([this.AC[0],52,this.AC[2]],[W.p[0],clamp(W.p[1],14,110)*.72+8+(W.up||0)*68,W.p[2]],.55*k):[this.AC[0],52,this.AC[2]];return{p,q:qlook(norm(sub(add(mad(t,this.rt,this.cx*14),[0,lk*this.lR*3,0]),p)),this.roll*.10),fov:1.0}}
  // 世界 → 画面(-1〜1)と奥行き。描画側が実際のカメラを渡せば、そちらを使う
  proj(p,cam=this.cam||this.view(),asp=this.asp||16/9){const v=sub(p,cam.p),w=dot(v,qrot(cam.q,[0,0,-1]));if(w<4)return null;const t=Math.tan(cam.fov/2);return[dot(v,qrot(cam.q,[1,0,0]))/(w*t*asp),dot(v,qrot(cam.q,[0,1,0]))/(w*t),w,t]}
@@ -107,7 +103,7 @@ export class Fight{
   if(e.m==='breach'){const u=t;T=15;ds=lerp(330,118,smooth(0,2.4,u))+(u>12.4?(u-12.4)**2*160:0);l=sd*22*Math.sin(u*.6);v=u<1.5?lerp(-120,58,Math.sin(1.5708*sat(u/1.5))):lerp(58,16,smooth(1.5,3.4,u))+7*Math.sin(u*.8);if(!e.bz&&u>.55){e.bz=1;const q=this.P(this.s+ds,l,0);this.emit('breach',{p:[q[0],0,q[2]],k:.55})}if((e.gn=(e.gn??3.2)-dt)<=0&&u<12&&!e.hid&&this.tp!=='谷'){e.c=(e.c||0)+1;e.gn=2.4;this.fan(e.p,1.9,e.c%2?3:5,e.c%2?13:26,0)}}
   if(e.m==='sky'){const u=Math.max(t-i*.15,0);ds=lerp(170,120,sat(u/3))+20*Math.sin(u+i);l=sd*(120-34*u)+i*sd*9;v=26+12*Math.sin(u*1.2)+(i%2)*9;T=7.5+i*.15;if(i%2)this.gun(e,u,[2.4,4.6])}
   this.put(e,this.rel(ds,l,v),dt);if(e.k==='oya'&&this.mode==='rail')this.ram_(e.p,30);if(t>T){if((e.k==='ray'||this.st.swarm?.includes(e.k))&&this.mode==='rail'&&this.s>2600&&e.rc){e.dv={t:-i*.16,rc:e.rc.slice(),to:null};return}if(e.k==='ray'&&t<T+1.1){e.p=add(e.p,mul(this.up,(t-T)**2*70));return}e.gone=1;this.lost(e)}}
- put(e,p,dt){e.rc=this.rc;const o=e.q||p;e.q=p;const dv=mul(sub(p,o),1/Math.max(dt,1e-3)),f=norm(add(mul(sub(dv,mul(this.f,(this.vs||0)*.55)),1),mul(this.f,1e-3)));e.f=dt>0?norm(mix3(e.f,f,1-Math.exp(-6*dt))):e.f;const tr=dot(cross(e.f,f),[0,1,0]);e.roll=damp(e.roll,clamp(-tr*5,-1,1),4,Math.max(dt,0));e.p=p}
+ put(e,p,dt){e.rc=this.rc;const o=e.q||p;e.q=p;const dv=mul(sub(p,o),1/Math.max(dt,1e-3)),f=norm(add(mul(sub(dv,mul(this.f,(this.vs||0)*.55)),1),mul(this.f,1e-3)));e.f=dt>0?norm(mix3(e.f,f,1-Math.exp(-6*dt))):e.f;const tr=dot(cross(e.f,f),[0,1,0]);if(dt>0){/* 曲がる向きへ深く傾き、行き過ぎて戻る。見た目だけで、当たりには使わない */const h=Math.min(dt,.033);e.rv=(e.rv||0)+((clamp(-tr*8,-1.35,1.35)-e.roll)*81-8.6*(e.rv||0))*h;e.roll+=e.rv*h}e.p=p}
  // 編隊の最後: 自機めがけて1体ずつ突っ込む
  dive(e,dt){const d=e.dv;d.t+=dt;if(d.t>0&&!d.to){const o=this.off(0,0);d.to=[this.l+this.vl*.35+o[0],this.h+this.vh*.35+o[1]]};const u=Math.max(0,d.t)/1.35,k=smooth(0,.92,u),ds=d.rc[0]*(1-u)-46*u*u;this.rc=[ds,d.to?lerp(d.rc[1],d.to[0],k):d.rc[1],(d.to?lerp(d.rc[2],d.to[1],k):d.rc[2])+9*Math.sin(3.14*sat(u))];this.put(e,this.P(this.s+ds,this.rc[1],this.rc[2]),dt);if(u>1){e.gone=1;this.lost(e)}}
  gun(e,u,T){if(e.shot<T.length&&u>=T[e.shot]*(this.tp==='山'?.52:.76)){e.shot++;if(!e.hid&&this.tp!=='谷'&&this.r()*(this.tp==='山'?.6:1)<(this.st.heat?this.st.heat(this):this.mode!=='rail'?1:this.s<3500?.08+.37*(this.s/3500)**1.5:this.s<11000?.58:this.s<SER.s0?.7:1))this.shoot(e.p,1.75+this.r()*.35,(this.r()-.5)*5,(this.r()-.5)*4)}}
@@ -263,140 +259,12 @@ e.hp-=n;e.flash=1;if(boss&&this.phase==='play')e.own.took=(e.own.took||0)+n;if(e
  boss_(X){this.X=X;X.took??=0;X.charge??=0;X.t??=0;X.T??=0;X.act??='in';this.emit('boss',{k:X.k,n:X.name,en:X.en});return X}
  kill_(p,sc=20000){const X=this.X;X.act='die';X.t=0;X.op=false;this.B=[];this.beam=null;this.score+=sc;this.ts=.3;this.tsT=.9;this.tsD=0;this.emit('bossdie',{k:X.k,n:X.name,sc,p})}
  win_(){this.score+=50000+this.shield*3000;this.phase='clear';this.emit('clear',{})}
- // ==== 中ボス: 大蛇 ====
- serpentIn(){const S=this.S={act:'in',t:0,T:0,hs:-90,open:0,node:[],took:0,charge:0,beamN:0,die:0,pt:[0,0,0,0],lw:0,lx:0,ly:0,sx:1,amp:1,v_:{},a_:{}};S.core=[];for(let i=0;i<SER.cores;i++)S.core.push(this.unit('core',{own:S,hp:17,n:i+2,on:false,rad:6}));S.throat=this.unit('throat',{own:S,hp:440,on:false,rad:10});this.emit('boss',{k:'serpent'});
-  // 頭: hp=[前方の距離,左右,上下] hv=速さ ha=加速度。tr=頭の通った跡。胴はこの跡だけを通る
-  S.rr=rng((this.s*8|0)+(this.play*60|0));S.hp=[-90,-10,20];S.hv=[60,14,0];S.ha=[0,0,0];S.kf=[0,0,0];S.U=0;S.u=-FL;S.ph=0;S.lf=1;S.gl=[268,18,14];S.gt=0;S.sq=[];S.tr=[];for(let d=360;d>0;d-=4)S.tr.push([-90-d,-10-14/145*d,20,-2.2*d/145,1,0]);
-  this.go_(4,[[1.5,40,16,22],[2.8,196,8,13],[4,266,-14,15]],[4,-9,0])}
- // 決まった時間で通り抜ける動き。始めは今の速さと加速度をそのまま引き継ぐ
- go_(T,K,v1){const S=this.S,p=S.hp.slice();S.mv={t:0,T,p,v:S.hv.slice(),a:S.ha.slice(),f:path_([0,...K.map(k=>k[0])],[p,...K.map(k=>k.slice(1))],S.hv,v1)}}
- // 折り返し: 半径Rの半円。t0=入る時刻 x=入る所 d=入る側 sg=1で前へ向いて入り手前へ返る(-1は逆) v=高さ
- loop_(t0,x,d,v,sg=1,l0=d*31,R=44,T=.95){this.way(x,0,0);const A=31,up=Math.sqrt(Math.max(900,4*R*R-(2*A*Math.max(.4,this.kw_))**2))*.8,o=[];for(let j=0;j<=4;j++){const a=j*Math.PI/4;o.push([t0+T*j/4,x+sg*R*Math.sin(a)+FL*T*j/4,l0+d*A*(Math.cos(a)-1),v+up*(1-Math.cos(a))/2])}return o}
- // ボス用のなめらかな道。元の道は16mごとの直線つなぎで、そのまま使うと体が折れて進む。x=自機からの距離 → 世界
- way(x,l,v){let T=this.wy_;const S0=13200,H=12;if(!T){T=this.wy_=[];for(let s=S0;s<23600;s+=H){const p=this.P(s),a=at(this.C.main,clamp(s,0,this.end));T.push([p[0],p[1],p[2],-a.hz,a.hx,Math.min(1,(a.w*.80-8)/64)])}}const f=clamp((this.s+x-S0)/H,1,T.length-3.01),i=f|0,t=f-i,t2=t*t,t3=t2*t,w=[(1-3*t+3*t2-t3)/6,(4-6*t2+3*t3)/6,(1+3*t+3*t2-3*t3)/6,t3/6],o=[0,0,0,0,0,0];for(let j=0;j<4;j++){const q=T[i-1+j];for(let k=0;k<6;k++)o[k]+=q[k]*w[j]}this.kw_=o[5];const L=l*o[5];return[o[0]+o[3]*L,o[1]+v,o[2]+o[4]*L]}
- // 頭を動かす。決まった動きの間はその曲線、それ以外は狙いへ重く寄る
- head_(dt,g,w){const S=this.S,M=S.mv,p=S.hp,v=S.hv,a=S.ha,F=S.kf;for(let k=0;k<3;k++)F[k]=damp(F[k],0,9,dt);
-  if(M){M.t+=dt;const t=Math.min(M.t,M.T),[q,qv,qa]=M.f(t),B=.45,u=sat(t/B),e=u*u*u*(u*(6*u-15)+10),e1=u<1?30*u*u*(u-1)*(u-1)/B:0,e2=u<1?60*u*(2*u*u-3*u+1)/B/B:0;for(let k=0;k<3;k++){const c=M.p[k]+M.v[k]*t+M.a[k]*t*t/2,cv=M.v[k]+M.a[k]*t,d=q[k]-c,d1=qv[k]-cv,d2=qa[k]-M.a[k];p[k]=c+d*e;v[k]=cv+d1*e+d*e1;a[k]=M.a[k]+d2*e+2*d1*e1+d*e2}if(M.t>=M.T){for(let k=0;k<3;k++)p[k]+=v[k]*(M.t-M.T);S.mv=null}}
-  else for(let k=0;k<3;k++){a[k]=damp(a[k],w[k]*w[k]*(g[k]-p[k])-2*(w[3]||1)*w[k]*v[k]+F[k],w[4]||12,dt);v[k]+=a[k]*dt;p[k]+=v[k]*dt}S.hs=p[0]}
- // 次に向かう先を自分で選ぶ。左右を渡り、間の長さも行き先も毎回違う
- roam(dt,x,lo,hi,y0,y1,t0,t1){const S=this.S,r=S.rr;if((S.gt-=dt)<=0){S.gs=-(S.gs||1);S.gt=lerp(t0,t1,r());S.gl=[x+(r()-.5)*16,S.gs*lerp(lo,hi,r()),lerp(y0,y1,r())]}return S.gl}
- serpent(dt){const S=this.S;S.t+=dt;S.T+=dt;const live=S.core.filter(c=>c.hp>0).length,F=S.kf;let g=S.gl,w=[1.1,1.5,1.2],amp=1,sx=1,u=S.back?FL:-FL,lw=0,dash=0,mo=.05+.04*Math.sin(S.T*1.1)+.03*Math.sin(S.T*.47+1),mw=5.5,mz=.8,ml=.055,br=.8;const MT=S.mv?S.mv.t:0;
-  if(S.rb)u=lerp(-FL,FL,smooth(.45,.95,S.mv?MT:9));if(S.act==='in'){mo=S.t<.7?-.05:.95*smooth(.9,1.5,S.t)*smooth(3.1,2.3,S.t);if(S.t>3.2){S.act='body';S.t=0;S.gun=1.2}}
-  else if(S.act==='body'){g=this.roam(S.mv?0:dt,266,16,34,2,26,1.5,3.0);lw=.5;if(S.gun<.5)mo=.5*smooth(.5,.15,S.gun);if((S.gun-=dt)<=0){const c=S.core.filter(c=>c.hp>0&&c.on),n=Math.min(c.length,2+(S.T>14?1:0)+(S.T>22?1:0));for(let i=0;i<n;i++){const k=c[Math.floor(this.r()*c.length)];this.shoot(k.p,1.9+i*.16,(this.r()-.5)*7,(this.r()-.5)*5)}S.gun=1.75}if(live===0||S.t>25){S.act='away';S.t=0;S.broke=live===0;for(const c of S.core)c.on=false;
-    // 身を縮めてから前へ抜け、上がりながら折り返して正面へ向き直る
-    const[x,l,v]=S.hp,d=S.hv[1]<0?-1:1;S.sd=d;this.go_(4.5,[[.5,x+12,l*.8+d*4,v-6],...this.loop_(1.3,372,d,12),[3.3,352,-d*22,26],[4.5,112,-d*8,12]],[-46,5,0])}}
-  else if(S.act==='away'){u=lerp(-FL,FL,smooth(.7,1.4,S.t));if(S.t>1.9){S.act='face';S.t=0;S.back=true;S.mt=0;S.took=0}}
-  else if(S.act==='face'){const T=S.throat;
-   if(S.t<2.1){lw=.5*smooth(1.2,2.1,S.t);mo=S.t<.75?0:1.0*smooth(.8,1.25,S.t)*smooth(2.05,1.65,S.t);S.gl=[98,(S.sd||1)*-13,13];S.gt=1}
-   else if(S.m==='ram'){// 突進: 身を引いて縮み、狙いを定め、体ごと突っ込んで後ろへ抜ける。抜けた後は頭上を越えて前へ戻る
-    S.mt+=dt;S.op=true;S.charge=.6;const kw=Math.max(.2,this.kw_||1);if(!S.rw){S.rw=1;S.rb=0;this.emit('ram',{p:T.p})}
-    if(S.mt<1.15){if(S.mt<.75)S.rl=[this.l,this.h];g=[212,S.rl[0]/kw*.55,S.rl[1]*.5+13];w=[2.9,2.0,2.4];sx=1.5;lw=.7;mo=S.mt<.25?-.05:lerp(.75,1.12,smooth(.3,1.1,S.mt));mw=7}
-    else if(!S.rb){dash=1;sx=.06;mo=1.15;mw=9;if(S.hp[0]<62){mo=S.hp[0]>-60?-.12:.16;mw=26;mz=.5;ml=.012}const tg=Math.max(.02,(S.hp[0]-70)/Math.max(80,-S.hv[0])),k=clamp(3.2/tg,3,9);g=[S.hp[0]+clamp((-485-S.hv[0])*9,-1240,1240)/4+S.hv[0],S.rl[0]/kw,S.rl[1]+2];w=[2,k,k,1,60];
-     if(S.sc===undefined)S.sc=Math.sign(S.rl[0]-this.l*.64)||1;
-     // 体が全部カメラの後ろへ抜けたら、見えない所で向き直り、頭上を越えて前へ戻る
-     if(S.node.length&&S.node.every(q=>q.x<-74)){S.rb=1;dash=0;const d=S.rl[0]>0?-1:1;S.sd=d;S.sc=undefined;S.kw=0;S.hp=[-125,d*20,66];S.hv=[360,0,0];S.ha=[0,0,0];S.u=-FL;S.tr=[];for(let k=360;k>0;k-=4)S.tr.push([-125-k-S.U,d*20,66-k*.03,S.ph-k*.004,S.amp,0]);this.go_(2.8,[[.42,30,d*27,60],...this.loop_(.88,206,d,36),[2.8,112,-d*10,12]],[-42,5,0])}}
-    if(S.mt>=1.15)for(const[i,q]of S.node.entries())if(q.ds>.5&&this.phase==='play'&&dist(q.p,this.p)<SER.R*TP(i/(S.node.length-1))+1.8){this.hurt(S.rh?2:1,q.p);S.rh=1;break}
-    if(S.mt>2.72&&S.rb){S.m='ret';S.mt=0;S.op=false;S.charge=0;S.rw=0;S.sc=undefined}}
-   else if(S.m==='ret'){S.mt+=dt;mo=MT<.9?0:.9*smooth(1.3,1.7,MT)*smooth(2.6,2.25,MT);lw=.5*smooth(1.2,2,S.mt);S.gl=[98,(S.sd||1)*-13,13];S.gt=1;if(S.mt>2){S.m='fan';S.mt=0}}
-   else{const st=S.wk>0,ch=S.m==='chg',bm=S.m==='beam';
-    // ふだんは左右に間合いを取り、溜めの間は動きを止めて狙い、ひるむと頭が落ちる
-    if(st){g=[104,S.hp[1]*.6,S.wk>.7?-3:9];w=[1.6,1.2,1.7,.55];amp=1.5;lw=.12;mo=S.wk>.6?.86+.07*Math.sin(S.T*2.1):.5;mw=3.4;mz=.42;ml=.13;br=2}
-    else if(ch||bm){g=[ch?100+10*S.charge:112,this.l*.35,12-4*S.charge];w=[1.5,1.0,1.3];amp=ch?.65:.4;lw=.85;const q=S.charge;if(ch){mo=.52+.20*smooth(.24,.32,q)+.18*smooth(.50,.58,q)+.20*smooth(.80,.88,q);mw=8;mz=.55;br=1.6}else{mo=this.beam&&(this.beam.on||this.beam.cl)?1.16+.03*Math.sin(S.T*31):1.0;mw=10;mz=.6}}
-    else{g=this.roam(dt,98,7,18,6,19,1.5,3.1).slice();w=[1.6,1.1,1.1];lw=.6;S.sq=S.sq.filter(t=>t>S.T);if(S.sq.some(t=>t-S.T<.32)){g[0]+=16;g[2]+=3;w[0]=3.4;mo=-.05;mw=9}if(S.T-(S.sf??-9)<.26){mo=.78;mw=17;mz=.55;ml=.02}if(S.T-(S.be??-9)<.55){mo=.62;mw=5}}
-    const on=!!(this.beam?.on&&this.beam.el===T);if(st&&!S.st_){F[0]+=470;F[2]+=330;F[1]+=(S.hp[1]<0?-1:1)*150}if(on&&!S.bn_)F[0]+=300;if(!on&&S.bn_){S.be=S.T;if(!st)F[0]-=130}S.st_=st;S.bn_=on;
-    this.maw(S,T,dt,{tf:1.8,tc:4.0,need:75,next:hp=>hp<.75&&S.n%2?'ram':'fan',fan:hp=>{for(let i=0;i<(hp<.4?3:2);i++){S.sq.push(S.T+.2+i*.6);this.Q.push({t:.2+i*.6,f:()=>{if(T.hp>0&&this.S){S.kf[0]-=360;S.sf=S.T;this.fan(S.head.p,1.7,5,i?22:28,i?8:0)}}})}}})}
-   S.throat.on=S.op&&S.throat.hp>0;if(S.throat.hp<=0){S.act='die';S.t=0;S.dn=SER.N-1;this.B=[];this.beam=null;S.mv=null;F[0]+=620;F[2]+=420;S.dx=[S.hp[0]+S.hv[0]*.3+16,S.hp[1]+S.hv[1]*.3,S.hp[2]];this.emit('bossdie',{k:'serpent',p:S.throat.p});this.ts=.3;this.tsT=.9;this.tsD=0}else if(this.s>SER.s1){S.act='flee';S.t=0;S.throat.on=false;S.op=false;S.charge=0;this.emit('flee',{});
-    const[x,l,v]=S.hp,d=l<0?1:-1;this.go_(3.8,[...this.loop_(.42,x-10,-d,Math.max(v,12)+4,-1,l),[2.4,x+330,l*.3,56],[3.8,x+1380,0,56]],[1050,0,0])}}
-  else if(S.act==='flee'){mo=.5*smooth(.5,.1,S.t);u=lerp(FL,-FL,smooth(1.3,2,S.t));if(S.t>3.8)this.serpentOut()}
-  else if(S.act==='die'){// のけぞり、力が抜けて沈む。胴は尾から順に吹き飛ぶ
-   S.op=true;S.charge=0;const k=smooth(.5,2.6,S.t);mo=S.t<.9?1.2:.72+.10*Math.sin(S.T*2.7);mw=S.t<.9?8:2.6;mz=.45;ml=.1;br=2.4;g=[S.dx[0]+8*S.t,S.dx[1],S.dx[2]+lerp(8,-46,k)];w=[1.2,.9,1.5,.7];amp=lerp(1.9,.5,k);lw=0;u=FL*.7;const n=SER.N-1-Math.floor(S.t/.085);while(S.dn>n&&S.dn>=0){const q=S.node[S.dn];if(q){q.dead=1;this.emit('blow',{p:q.p,k:.62+this.r()*.35});if(S.dn%4===0){F[1]+=(S.rr()-.5)*260;F[2]+=S.rr()*130}}S.dn--}if(S.t>2.65&&!S.fin){S.fin=1;this.emit('blow',{p:S.head.p,k:2.0});this.score+=20000;this.boost=1}if(S.t>2.9)this.serpentOut()}
-  if(!this.S)return;
-  this.head_(dt,g,w);
-  // 口と花びら: 1枚ずつ遅れて開き、閉じる
-  const H_=S.mh||(S.mh=[]);H_.push([S.T,mo]);while(H_.length>90)H_.shift();for(let i=0;i<4;i++){let k=H_.length-1;const T0=S.T-[0,2,1,3][i]*ml;while(k>0&&H_[k][0]>T0)k--;foll(S,'q'+i,H_[k][1],mw,dt,mz,0,40)}S.pt=[S.q0,S.q1,S.q2,S.q3];S.open=S.q0;
-  // のど: 息を吸うと奥へ、吐くと前へ
-  S.bph=(S.bph||0)+dt*br;foll(S,'th',3.2*Math.sin(S.bph)+(S.m==='chg'&&S.back?-5*S.charge:0)+(S.T-(S.sf??-9)<.2||S.m==='beam'&&this.beam?.on?9:0),6,dt,.7,0,30);
-  // 跡を流す。頭が後ろへ下がる時は胴ごと下がる
-  S.u=damp(S.u,u,3.5,dt);const uu=S.u+(S.back&&!S.mv?Math.max(0,S.hv[0]):0);S.uu=uu;S.U+=uu*dt;foll(S,'amp',amp,2.6,dt,1,0,8);foll(S,'sx',sx,dash?9:4,dt,1,0,24);S.pr_=damp(S.pr_??1.75,(1.75+.35*Math.sin(S.T*.43)+.25*Math.sin(S.T*.71+2))*(S.act==='die'?1.6*(1-sat(S.t/3)):1),4,dt);S.ph+=dt*S.pr_;
-  S.lf=damp(S.lf,S.back?0:1,2.2,dt);const X=S.hp[0],hd=[X-S.U,S.hp[1],S.hp[2],S.ph,S.amp,dash],tr=S.tr,la=tr[tr.length-1];
-  // 曲げのこわさ: 鋭い折れは、胴を後ろへ伝わる間にほぐれる
-  {const m=tr.length-1,k0=Math.min(.4,BEND*dt);let A=tr[0];for(let i=1;i<m;i++){const q=tr[i],B=tr[i+1],k=k0*Math.min(1,(m-i)/6),da=Math.hypot(q[0]-A[0],q[1]-A[1],q[2]-A[2])+.01,db=Math.hypot(B[0]-q[0],B[1]-q[1],B[2]-q[2])+.01,w=da/(da+db),o=[q[0],q[1],q[2]];for(let j=0;j<3;j++)q[j]+=k*(A[j]+(B[j]-A[j])*w-q[j]);A=o}}
-  const N=SER.N,D=N*SER.SEG+2;
-  // 頭から跡をたどり、弧の長さで節を置く。体のうねりは頭で0、後ろほど大きい
-  const put=(q,d)=>{const x=q[0]+S.U,e=smooth(18,190,d)*q[4]*S.sx,o=11.5*e*Math.sin(q[3]),kw=S.sc!==undefined||S.act==='face'&&S.m==='ret'?q[5]:0;let l=q[1]+o,v=q[2]+4*e*Math.sin(q[3]*.63+1)+26*S.lf*smooth(95,10,x);const c=kw>0&&x<42&&x>-460?kw*smooth(42,-44,x):0;if(c){const r=Math.max(.2,this.kw_||1),m=S.sc||S.sl||1,dd=(S.rl[0]-this.l*.64)*m;S.sl=m;l+=m*Math.max(0,19-dd)*c/r;v-=2*c}return this.way(x,l,v)};
-  const pt=[],L=[0];let a=0,ne=9;pt.push(put(hd,0));for(let i=tr.length-1;i>=0&&a<D+16;i--){const q=tr[i],e=Math.hypot(q[0]-hd[0],q[1]-hd[1],q[2]-hd[2]);if(i===tr.length-1){if(e<.05)continue;ne=e}let p=put(q,a);const b=dist(p,pt[pt.length-1]);p=put(q,a+b);a+=dist(p,pt[pt.length-1]);pt.push(p);L.push(a)}
-  const n=pt.length,T0=(()=>{const v=[S.hv[0]-uu,S.hv[1],S.hv[2]],l=len(v);if(l<20)return mul(sub(pt[1],pt[0]),1/L[1]);const p=put([hd[0]-v[0]/l,hd[1]-v[1]/l,hd[2]-v[2]/l,hd[3]-S.pr_/l,hd[4],dash],1);return norm(sub(p,pt[0]))})();
-  // 置いたばかりの点は、頭から離れるにつれて少しずつ曲線に効かせる
-  if(ne<4&&n>4){const h=L[2],t=L[1]/h,A=pt[0],B=pt[2],m=mul(sub(pt[3],pt[2]),1/(L[3]-L[2])),t2=t*t,t3=t2*t,w=smooth(0,4,ne);for(let k=0;k<3;k++)pt[1][k]=lerp((2*t3-3*t2+1)*A[k]+(t3-2*t2+t)*h*T0[k]+(3*t2-2*t3)*B[k]+(t3-t2)*h*m[k],pt[1][k],w)}
-  const tn=i=>{if(i===0)return T0;if(i===n-1)return mul(sub(pt[i],pt[i-1]),1/(L[i]-L[i-1]));const h0=L[i]-L[i-1],h1=L[i+1]-L[i],A=mul(sub(pt[i],pt[i-1]),1/h0),B=mul(sub(pt[i+1],pt[i]),1/h1);return mul(add(mul(A,h1),mul(B,h0)),1/(h0+h1))};
-  let j=0;const ev=d=>{while(j<n-2&&L[j+1]<d)j++;while(j>0&&L[j]>d)j--;const h=L[j+1]-L[j],t=(d-L[j])/h,A=pt[j],B=pt[j+1],m0=tn(j),m1=tn(j+1),t2=t*t,t3=t2*t;return[[0,1,2].map(k=>(2*t3-3*t2+1)*A[k]+(t3-2*t2+t)*h*m0[k]+(3*t2-2*t3)*B[k]+(t3-t2)*h*m1[k]),norm([0,1,2].map(k=>-((6*t2-6*t)*(A[k]-B[k])/h+(3*t2-4*t+1)*m0[k]+(3*t2-2*t)*m1[k])))]};
-  if(!la||Math.hypot(hd[0]-la[0],hd[1]-la[1],hd[2]-la[2])>=4)tr.push(hd);while(tr.length>30&&pt.length<tr.length-14)tr.shift();
-  const old=S.node,nd=[],h0=ev(0);let ti=tr.length-1;for(let i=0;i<N;i++){const d=(i+.5)*SER.SEG,[p,f]=ev(d),o=old[i];const q=tr[Math.max(0,tr.length-1-j)];nd.push({p,f,x:dot(sub(p,this.o),this.f),pp:o?.p,pf:o?.f,dead:o?.dead,ds:q[5],r:0})}
-  // 曲がりへ体を傾ける。頭から尾へ順に伝わる
-  for(let i=0;i<N;i++){const A=nd[Math.min(N-1,i+2)].f,B=nd[Math.max(0,i-2)].f,k=Math.min(N-1,i+2)-Math.max(0,i-2);nd[i].b=-soft(cross(A,B)[1]*4/k*1.2,.45)}for(let i=0;i<N;i++){let s=0,c=0;for(let k=-2;k<=2;k++)if(nd[i+k]){s+=nd[i+k].b*(3-Math.abs(k));c+=3-Math.abs(k)}nd[i].r=s/c}
-  {let U=null;for(let i=0;i<N;i++){const q=nd[i],h=norm(cross(q.f,[0,1,0])),v=cross(h,q.f),g=add(mul(v,Math.cos(q.r)),mul(h,Math.sin(q.r)));if(!U)U=g;else{U=norm(mad(U,q.f,-dot(U,q.f)));const a=Math.atan2(dot(cross(U,g),q.f),dot(U,g));U=norm(qrot(qaxis(q.f,soft(a*.30,.085)),U))}q.u=U}}
-  S.node=nd;const e_=ev(N*SER.SEG);S.tail={p:e_[0],f:e_[1],u:nd[N-1].u};
-  // 視線が先、頭が続き、首から後ろは跡をたどる。首より大きくは曲げない
-  foll(S,'lw',lw,5,dt,1,0,20);foll(S,'lx',(S.gl[1]-S.hp[1])*.6,4,dt,1,0,20);foll(S,'ly',(S.gl[2]-S.hp[2])*.6,4,dt,1,0,20);{const f=h0[1],to=S.back?norm(sub(this.p,h0[0])):norm(add(mul(this.f,70),add(mul(this.rt,S.lx),[0,S.ly,0]))),an=Math.acos(clamp(dot(f,to),-1,1)),ax=cross(f,to),l=len(ax);let hf=f;if(l>1e-4&&S.lw>.001)hf=norm(qrot(qaxis(mul(ax,1/l),soft(an,.45)*S.lw*smooth(3.1,2.4,an)),f));S.head={p:h0[0],f:hf,r:nd[0].r}}
-  for(const c of S.core){const q=nd[c.n],r=norm(cross(q.f,[0,1,0])),u=cross(r,q.f);const w=sub(this.p,q.p),t=norm(mad(w,q.f,-dot(w,q.f))),g=norm(mad(mul(u,-1),t,.8));c.g=g;c.p=mad(q.p,g,SER.R*TP(c.n/(N-1))*.80);c.on=S.act==='body'&&q.x>62&&c.hp>0&&this.grp(S,S.core,5)===c.w}
-  const H=S.head,hr=norm(cross(H.f,[0,1,0])),hu=cross(hr,H.f);S.throat.p=add(mad(H.p,H.f,60*SER.HS),mul(hu,-21*SER.HS))}
- serpentOut(){for(const c of this.S.core)c.gone=1;this.S.throat.gone=1;this.S=null;this.serpDone=true;this.emit('bossout',{})}
- // ==== 大ボス: クジラ ====
- whaleIn(){const W=this.W={act:'in',t:0,T:0,p:[this.AC[0],-190,this.AC[2]],yaw:0,pitch:0,roll:0,ph:0,wet:1,look:0,a:1.2,took:0,sp:1,charge:0,y:-190,stage:0,gun:2,v_:{},a_:{},R:0,swp:.3,pg:.9,sw:1,am:.6,uu:1,rr:rng((this.play*60|0)+5)};const mk=(k,L,hp,rad)=>L.map(o=>this.unit(k,{own:W,o,hp,on:false,rad}));W.sac=mk('sac',WP.sac,52,12);W.back=mk('plate',WP.back,42,11);W.brow=mk('brow',WP.brow,720,19);W.q=[0,0,0,1];this.emit('boss',{k:'whale'})}
- // 口・胸びれ・尾・頭。場面の意味と泳ぎの拍から狙いを決め、それぞれの重さで遅れて動かす
- pose_(dt,pt){const W=this.W,V=W.v_,t=W.t,a=W.act,P=Math.max(0,W.swp),gl=sat(1-P*1.5),ph=W.ph,st=W.wk>0,up=smooth(-30,50,W.y),kg=a==='sac'||a==='back'||a==='brow'&&W.m!=='beam'&&!st?smooth(.75,.1,W.gun):0,sh=W.T-(W.ft??-9),k1=W.a0===a?0:1;W.a0=a;
-  // 尾: 上げはゆっくり、打ち下ろしは速い
-  const be=Math.sin(ph-2+.38*Math.sin(ph-2));let tb=0,ta=.10+.30*P,jaw=.05+.03*Math.sin(W.T*.7)+.02*Math.sin(W.T*1.13),jw=3.4,jz=.8,fl=-.10+.20*gl*Math.sin(W.T*.83),fr=-.10+.20*gl*Math.sin(W.T*.83-.55),fs=.12+.42*sat(P-.35),fw=2.4,hd=soft((pt-W.pitch)*.35,.10);
-  // 打つ拍の合間に、ひれも1かきする
-  const row=.24*sat(P)*Math.sin(ph*.5+.6);fl+=row;fr+=.24*sat(P)*Math.sin(ph*.5+.25);
-  if(a==='in'||a==='rise'){const t0=a==='in'?.55:.45,t1=a==='in'?1.65:1.35;if(t<t0){tb=.42;fs=.35;jaw=0}else if(t<t1){tb=-.10;fs=.95;fl=fr=-.35;jaw=0}else{const u=t-t1;jaw=u<.25?0:.98*smooth(.25,.7,u)*smooth(a==='in'?2.6:1.95,a==='in'?1.9:1.45,u);jw=6;jz=.6;fs=.95-.95*smooth(.05,.8,u);fl=.62*smooth(.1,.9,u)-1.0*smooth(1.3,2.2,u);fr=fl*.92+.06;fw=3.2;hd+=.06*jaw}}
-  else if(a==='dive'){jaw=0;if(t<.55){tb=.50;ta=.05;fl=fr=.48;fs=.1;fw=4}else if(t<1.15){tb=-.52;ta=.06;fl=fr=-.55;fs=.5;fw=4}else if(t<2.6){fs=.95;fl=fr=-.25}else{fs=.05;fl=fr=.38;fw=2.8}}
-  else if(a==='sac'){jaw+=.30*kg+(sh<.35?.16:0);fl+=.22*kg-(sh<.4?.45:0);fr+=.12*kg-(sh<.55?.38:0)}
-  else if(a==='back'){jaw+=.22*gl;fl+=.18*kg;fr+=.18*kg;if(sh<1.2)tb+=.16*Math.sin(Math.max(0,sh)*2.6)}
-  else if(a==='brow'){if(st){const s=W.wk>.8;jaw=s?.80+.05*Math.sin(W.T*1.9):.35;jw=s?3.2:2.6;jz=.42;fl=s?-.72:-.2;fr=s?-.60:-.1;fs=s?.30:.1;fw=1.9;tb=s?-.22:.1;ta*=.4;hd=s?-.11:.02}
-   else if(W.m==='chg'){const c=W.charge;jaw=.16+.16*smooth(.14,.20,c)+.20*smooth(.42,.48,c)+.32*smooth(.70,.78,c);jw=5.5;jz=.55;fl=.10+.44*c;fr=.05+.42*smooth(.08,1,c);fs=.05;ta=.10;tb=.22*c;hd=.07*c-.02}
-   else if(W.m==='beam'){const on=this.beam?.on||this.beam?.cl;jaw=on?.96+.025*Math.sin(W.T*29):.84;jw=11;jz=.6;fl=on?-.62:.55;fr=on?-.55:.5;fs=on?.55:.05;fw=on?5:3;tb=on?-.30:.24;ta=.14;hd=on?.10:.05}
-   else{jaw=.05+.42*kg+(sh<.45?.40:0);if(sh<.45)jw=8;fl+=.30*kg-(sh<.5?.40:0);fr+=.24*kg-(sh<.62?.36:0);if(W.T-(W.be??-9)<.6)jaw=Math.max(jaw,.62)}}
-  else if(a==='die'){if(t<1.3){jaw=1;jw=5;fl=.6*Math.sin(t*5.2);fr=.55*Math.sin(t*4.4+1.1);fs=0;fw=5;ta=.42;hd=.10}else if(t<2.75){jaw=.62;jw=2.2;jz=.5;fl=-.55;fr=-.4;fs=.15;fw=1.5;ta=.04;tb=-.12;hd=-.06}else{jaw=.42;jw=2;fl=.62;fr=.5;fs=.2;fw=2;ta=.03;tb=.30;hd=-.10}}
-  // 曲がる側と逆へ尾が遅れ、傾きを胸びれで支える
-  const yw=V.yaw||0,ro=soft((V.roll||0)*.5+yw*.4,.28);foll(W,'tb',tb,3.4,dt,.7,0,14);foll(W,'ta',ta,4,dt,1,0,14);foll(W,'jaw',jaw,jw,dt,jz,0,24);foll(W,'fl',fl+ro,fw,dt,.62,0,16);foll(W,'fr',fr-ro,fw*.88,dt,.62,0,16);foll(W,'fs',fs,2.6,dt,.9,0,14);foll(W,'ty',-soft(yw*1.1,.45),1.7,dt,.7,0,10);foll(W,'hd',hd,3.6,dt,.8,0,14);
-  W.ps={jaw:sat(W.jaw),fl:soft(W.fl,.95),fr:soft(W.fr,.95),fs:sat(W.fs),tl:soft(W.tb+W.ta*be,.62),ty:W.ty,hd:soft(W.hd,.12)}}
- whale(dt){const W=this.W;W.t+=dt;W.T+=dt;W.look=damp(W.look,1,.8,dt);
-  // 95秒を超えると怒り、弾が少しずつ増える。弱点を狙わず粘るだけでは勝てない
-  if(W.T>95&&W.act!=='die'&&W.act!=='in'&&this.phase==='play'){if(!W.rage){W.rage=1;W.rg=1.6;this.emit('rage',{p:W.p.slice()})}if((W.rg-=dt)<=0){if(W.y>-25){W.rg=Math.max(.75,2.1-(W.T-95)*.025);this.fan(W.brow[0].p,1.95,3,11,4)}else W.rg=.3}}
-  const C=this.AC,to=norm([this.o[0]-W.p[0],0,this.o[2]-W.p[2]]);let ty=100,pt=0,rl=0,face=false,rate=.13,set=null,ay=null,pw=null,wy=1.15,zy=.62,wp=1.5,zp=.7,wr=1.15;
-  const go=a=>{W.act=a;W.t=0;W.took=0;W.sub=0},left=L=>L.filter(e=>e.hp>0).length,t=W.t,V=W.v_,nose=W.y+129*Math.sin(W.pitch),out=k=>{if(!W.sub&&W.y>-60){W.sub=1;this.emit('breach',{p:[W.p[0],0,W.p[2]],k})}};
-  // 海から出る: 深い所で尾を溜め、打って加速し、出た後は重さで減速して、行き過ぎてから沈む
-  const leap=(t0,top,a0,g,h)=>{if(W.hv_)return;if(t<t0){ay=a0;pw=.35}else if(!W.lf&&W.y<-40){ay=(Math.sqrt(2*g*(top+40))-(V.y||0))*3.6;pw=2.1}else{if(!W.lf)W.lf=t;if(V.y>2||W.y>h){ay=-g*(V.y>0?1:1.25);pw=1.1*smooth(W.lf+1.4,W.lf,t)+.2}else W.hv_=1}pt=W.lf?clamp(V.y/88,-.30,1)*1.0:1.05};W.up=damp(W.up||0,(W.act==='in'||W.act==='rise')&&W.lf?sat(W.y/90):0,2.2,dt);
-  if(W.act==='in'){leap(.55,118,70,70,92);out(1.6);wp=1.9;zp=.9;if(t>=4.83){go('sac');W.gun=1.6}}
-  else if(W.act==='sac'){ty=100;rl=.55;set=W.sac;if(!left(W.sac)||t>38)go('dive')}
-  else if(W.act==='dive'){// 潜る: 頭を上げて尾を持ち上げる溜め → 頭から落ちる → 水の重さで止まる
-   if(t<.55){ty=W.y0+16;wy=2.6;pt=.20;wp=2.4;pw=1.5}else if(t<2.6){pt=t<1.7?-.80:-.35;wp=1.95;zp=.85;pw=.9;if(W.y>-70)ay=-175;else{ty=-168;wy=2.2;zy=1}}else{ty=-6;wy=1.75;zy=1;pt=.10;pw=1.2}if(!W.sub&&(nose<4||t>2)){W.sub=1;this.emit('breach',{p:[W.p[0],0,W.p[2]],k:1.3})}if(t>2.6&&W.sub<2){W.sub=2;W.stage++;if(W.stage===2)go('rise')}if(W.act==='dive'&&t>4.4)go('back');W.wet=1}
-  else if(W.act==='back'){ty=2;rl=-.42;rate=.17;set=W.back;if(!left(W.back)||t>38)go('dive')}
-  else if(W.act==='rise'){leap(.45,126,60,84,88);out(2);wp=2.0;zp=.9;W.wet=1;if(t>=3.4){go('brow');W.n=0;W.m='fan';W.mt=0}}
-  else if(W.act==='brow'){face=true;ty=84;pt=-.10;set=W.brow;const e=W.brow[0];if(e.hp>0)this.maw(W,e,dt,{tf:2.4,tc:5.2,need:120,fan:()=>{}});if(W.wk>0){pt=W.wk>.8?-.24:-.06;ty=W.wk>.8?70:82;wp=1.6;zp=.45;pw=W.wk>.8?.08:.9}else if(W.m==='chg'){pt=-.10+.02*W.charge;ty=84+4*W.charge;pw=.35-.2*W.charge}else if(W.m==='beam'){pt=-.11;ty=87;pw=.75}if(!left(W.brow)){go('die');W.charge=0;this.B=[];this.beam=null;this.E=this.E.filter(e=>e.own);this.ts=.25;this.tsT=1.3;this.tsD=0;V.pf=1.6;this.emit('bossdie',{k:'whale',p:W.brow[0].p})}}
-  else if(W.act==='die'){// のけぞって止まり、横へ倒れながら、重さに負けて落ちる
-   face=true;rl=.95*smooth(.4,4,t);wr=.8;if(t<2.75){ty=86-7*t;wy=.8;pt=.34;wp=1.2;zp=.6;pw=t<1.3?1.5:.05}else if(W.y>-60){ay=-92;pt=-.62;wp=1.1;zp=.9;pw=.05}else{ty=-250;wy=.95;zy=1.1;pt=-.4;wp=.9;pw=.05}if((W.bt=(W.bt||0)-dt)<=0&&t<4.6){W.bt=.10;const o=[(this.r()-.5)*.14,(this.r()-.5)*.12,-.42+this.r()*.85];this.emit('blow',{p:this.wp(o),k:.7+this.r()*.8,o})}if(!W.sub&&t>3&&nose<4){W.sub=1;this.emit('breach',{p:[W.p[0],0,W.p[2]],k:3})}if(t>6.2){this.score+=50000+this.shield*3000;this.phase='clear';this.emit('clear',{})}}
-  if(W.act!==W.pa){W.pa=W.act;W.y0=W.y;W.hv_=0;W.lf=0}
-  // 泳ぎ: 数回打っては滑る。打つたびに進み、滑ると遅くなって沈む。間の長さは毎回違う
-  if((W.sw-=dt)<=0){W.gd=!W.gd;W.sw=W.gd?lerp(1.4,3.2,W.rr()):lerp(2.6,5.2,W.rr());W.pg=W.gd?.12:lerp(.8,1.15,W.rr())}
-  foll(W,'swp',pw??W.pg,3.2,dt,1,0,14);const P=Math.max(0,W.swp);W.ph+=dt*(.70+1.45*P);W.am=.34+.86*P;W.sp=.4+P;const cs=Math.cos(W.ph-2.4),q=W.uu=damp(W.uu,.48+.80*P*2*cs*cs,1.2,dt);
-  // 撃つ前に身を締め、撃つと反動で浮く。弱点を失うと身をよじる
-  const L_=left(W.sac)+left(W.back);if(W.ll!==undefined&&L_<W.ll){V.rf=(W.rr()<.5?-1:1)*1.5;V.pf=(V.pf||0)+.5}W.ll=L_;const st=W.wk>0,bn=!!this.beam?.on&&W.act==='brow';if(st&&!W.st_){V.pf=2.6;V.yf=120;V.rf=(W.rr()<.5?-1:1)*1.3}if(bn&&!W.bn_){V.pf=1.7;V.yf=60}if(!bn&&W.bn_)W.be=W.T;W.st_=st;W.bn_=bn;V.pf=damp(V.pf||0,0,5,dt);V.yf=damp(V.yf||0,0,5,dt);V.rf=damp(V.rf||0,0,5,dt);if(set&&!st&&W.m!=='beam'){const k=smooth(.6,.05,W.gun);pt+=.045*k;ty-=3.5*k}
-  if(set)ty+=(set===W.back?4:8)*(q-1)*1.1+(set===W.back?1.5:3)*Math.sin(W.T*.37+1);
-  if(ay!==null){W.a_.y=damp(W.a_.y||0,ay,7,dt);V.y=(V.y||0)+W.a_.y*dt;W.y+=V.y*dt}else foll(W,'y',ty,wy,dt,zy,V.yf,7);foll(W,'pitch',pt,wp,dt,zp,V.pf,9);
-  // 泳ぐ輪。見せたい面を自機へ向ける。正面を向く場面の前は、水の中で向き直っておく
-  if(W.act==='rise'||W.act==='dive'&&W.stage>=1&&t>1.5)face=true;W.a+=rate*q*dt;foll(W,'R',face&&W.act!=='dive'?20:62,.75,dt,1,0,8);W.nr=damp(W.nr||0,W.act==='brow'?52:0,.55,dt);W.p=[C[0]+Math.cos(W.a)*W.R+Math.cos(W.yaw)*W.nr,W.y-1.3*W.am*Math.sin(W.ph-2),C[2]+Math.sin(W.a)*W.R+Math.sin(W.yaw)*W.nr];
-  const wrap=d=>d-Math.round(d/6.28318531)*6.28318531,h=face?Math.atan2(to[2],to[0]):W.a+Math.PI/2,k0=W.hk;if(k0===undefined)W.yaw=h;W.hk=h;W.hf=face!==W.fc||k0===undefined?0:damp(W.hf||0,dt>0?clamp(wrap(h-k0)/dt,-.5,.5):0,3,dt);W.fc=face;const wq=face?1.75:1.3;foll(W,'yaw',W.yaw+wrap(h-W.yaw),wq,dt,.95,2*.95*wq*W.hf*.9,8);
-  const f0=[Math.cos(W.yaw),0,Math.sin(W.yaw)],rt=cross(f0,[0,1,0]),sd=clamp(dot(rt,to)*3,-1,1);W.sd=W.act==='die'?W.sd??sd:sd;foll(W,'roll',rl*-(W.act==='die'?W.sd<0?-1:1:W.sd)-soft((V.yaw||0)*.45,.3),wr,dt,.8,V.rf,8);
-  this.pose_(dt,pt);
-  const pc=W.pitch+.020*W.am*Math.sin(W.ph-2),cp=Math.cos(pc);W.f=[f0[0]*cp,Math.sin(pc),f0[2]*cp];W.q=qlook(W.f,W.roll);W.wet=damp(W.wet,W.act==='sac'||W.act==='brow'?.25:1,W.act==='sac'||W.act==='brow'?.16:3,dt);
-  for(const L of[W.sac,W.back,W.brow])for(const e of L){e.p=this.wp(e.o);const v=sub(this.p,W.p),lv=[dot(v,qrot(W.q,[1,0,0])),dot(v,qrot(W.q,[0,1,0]))];let vis=true;if(L===W.sac)vis=lv[1]<60||lv[0]*e.o[0]>0;if(L===W.back)vis=e.p[1]>1;e.on=L===set&&e.hp>0&&vis&&(L!==W.brow||W.op)&&(L!==W.sac||this.grp(W,L,3)===e.w)}
-  if(set&&W.act!=='die'){const rg=sat((W.T-85)/70);W.gun-=dt*(1+rg*1.3);if(W.gun<=0){W.ft=W.T;const A=set.filter(e=>e.hp>0),g=()=>{const e=A[Math.floor(this.r()*A.length)]||set[0];return this.wp([e.o[0]*1.3,e.o[1],e.o[2]])},ok=()=>W.act!=='die'&&this.phase==='play';W.add=(W.add||0)+1;
-    if(W.act==='sac'){this.fan(g(),2.2,5,W.add%2?30:18,W.add%2?0:12);W.gun=2.5}
-    else if(W.act==='back'){for(let i=0;i<7;i++)this.Q.push({t:i*.17,f:()=>ok()&&this.shoot(g(),2.1,(this.r()-.5)*12,(this.r()-.5)*10)});W.gun=2.9}
-    else if(W.m==='beam'||W.wk>0)W.gun=1;else{if(!W.op)for(let i=0;i<2;i++)this.Q.push({t:i*.8,f:()=>ok()&&this.fan(W.brow[0].p,2.0,7+Math.round(rg*8),i?24:36,i?10:-6)});else{this.fan(W.brow[0].p,2.2,3+Math.round(rg*6),16);if(rg>.3)for(let i=0;i<3;i++)this.Q.push({t:.5+i*.3,f:()=>ok()&&this.shoot(W.brow[0].p,1.5,(this.r()-.5)*30,(this.r()-.5)*24)})}W.gun=W.op?2.4:3.0}
-    if(W.add%5===3)this.squad('ray',W.act==='brow'?4:6,'sky',this.dir_,this.shield<=3&&(W.sup=(W.sup||0)+1)<=2?'S':'B')}}}
- wp(o){return add(this.W.p,qrot(this.W.q,mul(o,WS)))}
+ // ==== 中ボス: 大蛇 ==== 動きは seaserpent.js
+ serpentIn(){serpentIn(this)}
+ serpent(dt){serpent(this,dt)}
+ // ==== 大ボス: クジラ ==== 動きは greatwhale.js
+ whaleIn(){whaleIn(this)}
+ whale(dt){whale(this,dt)}
+ wp(o){return whalePoint(this,o)}
  get zone(){if(!this.sea){if(this.X)return this.X.name;const A=this.st.areas||[['',0]];let i=0;while(i<A.length-1&&A[i+1][1]<=this.s)i++;return A[i][0]}return this.mode==='ring'||this.W?'大鯨':this.S?'海蛇':this.s<3512?'外洋':this.s<11040?'赤岩峡谷':this.s<14040?'山体坑道':this.s<20760?'雪嶺谷':this.s<23264?'断裂峡':'海上都市'}
 }

@@ -100,6 +100,7 @@ export default{id:'volcano',big:{drake:{det:.25,col:0,sw:[260,620]},volcano_bat:
   case'roar':ST.roar=1;ST.rt=0;if(DK?.hp)for(let i=0;i<4;i++)fx.X.at(i*.13,()=>fx.shock(mad(DK.hp,DK.hf,18),70+i*22,.7,.9));sh(.8);break;
   case'rage':ST.roar=1;ST.rt=0;break;
   case'rush':sh(.6);break;
+  case'bite':sh(1);fx.shock(e.p,34,.30,1.1);for(let i=0;i<14;i++){const a=R()*6.283,u=R()*2-1,q=Math.sqrt(1-u*u),v=26+R()*46;fx.p(8,e.p,[Math.cos(a)*q*v,u*v*.7,Math.sin(a)*q*v],.35+R()*.35,.5+R()*.6,0,HOT,3)}break; // 牙が噛み合う
   case'finale':ST.fin=0;fx.shock(e.p,340,1.4,1.4);for(let i=0;i<30;i++)fx.p(2,add(e.p,[S()*70,10+R()*60,S()*70]),[S()*34,40+R()*50,S()*34],3+R()*2,16+R()*16,1.4,SOOT,.6);hot(e.p,120,150,60);if(cam)cam.sh=1.3;break}},
  // 音。溶岩・石・火竜は自作(snd.js)、機械は元からある音
  sound(e,au){warm(au);if(MB.sound(e,au))return true;const f=(...a)=>au.f(...a),r=()=>.95+R()*.1,p=(k,o)=>play(au,k,e.p,o);if(ST.th){ST.th=0;play(au,'thunder',null,{g:-9,delay:.35+R()*.7,rate:.8+R()*.3})}switch(e.t){
@@ -121,6 +122,7 @@ export default{id:'volcano',big:{drake:{det:.25,col:0,sw:[260,620]},volcano_bat:
   case'dact':if(e.k==='dive'||e.k==='rain')p('roar',{g:0,rate:1.25,near:.14});return true;
   case'roar':play(au,'roar',null,{g:6});return true;
   case'rage':play(au,'roar',null,{g:5,rate:.85});return true;
+  case'bite':f('blast_s',e.p,{rate:.62,g:5,near:.12});f('break_rock',e.p,{rate:.75,g:2,near:.2});return true;
   case'rush':f('pass_large',e.p,{rate:.6,g:7,near:.2});p('roar',{g:3,rate:1.45,near:.12});return true;
   case'bolide':f('launch',e.p,{rate:.6*r(),g:3,near:.3});p('splash',{g:0,rate:.8,near:.2});return true;
   case'finale':play(au,'erupt',null,{g:9,rate:.55});play(au,'roar',null,{g:2,rate:.6,delay:.2});play(au,'thunder',null,{g:4,rate:.7,delay:.6});return true}
