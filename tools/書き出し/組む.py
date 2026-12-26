@@ -126,7 +126,7 @@ def foe_clips(m,A):
     if fall: L,T,b,k,t=fall;o.append(('倒れる',{'how':'道','free':1},T,b,k,len(T),t))
     return o
 def build(d,out,n,cfg,cache):
-    m,A=rec(d,n);c=dict(cfg.get(n,{}));par=[b['p'] for b in m['bones']];boss=m['o']['max']<=1;sc=float(np.median([t['sc'] for t in m['tracks']]));h,P,N,UV,J,W,IX=mesh(os.path.join(ROOT,m['o']['base'],m['o']['file']+'.bin'),sc);O=np.array([b['o'] for b in m['bones']])*sc
+    m,A=rec(d,n);c=dict(cfg.get(n,{}));par=[b['p'] for b in m['bones']];boss=m['o']['max']<=1 or n in cfg;sc=float(np.median([t['sc'] for t in m['tracks']]));h,P,N,UV,J,W,IX=mesh(os.path.join(ROOT,m['o']['base'],m['o']['file']+'.bin'),sc);O=np.array([b['o'] for b in m['bones']])*sc
     if [b['n'] for b in h['bones']]!=[b['n'] for b in m['bones']]: raise SystemExit(f'{n}: 記録の後で骨が変わった。写し直す')
     if boss and not c.get('clips'):
         # クリップ.json に無いボスは、ゲーム内の状態(act)ごとに自動で切る。名前は後から クリップ.json で付け直せる
