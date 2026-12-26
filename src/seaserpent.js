@@ -78,7 +78,7 @@ export function serpentOut(f){for(const c of f.S.core)c.gone=1;f.S.throat.gone=1
 export function serpent(f,dt){const S=f.S,B=S.neck,Q=POSE;S.t+=dt;S.T+=dt;const live=S.core.filter(c=>c.hp>0).length,F=S.kf,th=S.throat;
  let g=S.gl,w=[1.1,1.5,1.2],amp=1,sx=1,u=S.back?FL:-FL,lw=0,dash=0,rg=0,mo=.05+.04*Math.sin(S.T*1.1)+.03*Math.sin(S.T*.47+1),mw=5.5,mz=.8,ml=.055,br=.8,C=null,look=null;const MT=S.mv?S.mv.t:0;
  if(S.act==='in'){u=0;amp=0;rg=1;// 谷底から飛び出す(〜1.05) → 鎌首をもたげて吠える(〜2.5) → 身をひるがえして前へ(〜4.2)
-  mo=S.t<1.1?-.05:1.15*smooth(1.2,1.5,S.t)*smooth(2.75,2.4,S.t);if(S.t>1.2&&S.t<2.4){mo+=.05*Math.sin(S.T*33);mw=9;mz=.55}
+  mo=S.t<1.1?-.05:1.15*smooth(1.2,1.5,S.t)*smooth(2.75,2.4,S.t);if(S.t>1.28&&!S.ry){S.ry=1;f.emit('bellow',{p:S.node[0].p.slice()})}if(S.t>1.2&&S.t<2.4){mo+=.05*Math.sin(S.T*33);mw=9;mz=.55}
   if(S.t>1.05&&S.t<2.62){const k=smooth(1.0,1.5,S.t),[a,b]=blow(S.t,{at:1.62,w:.42,s:.2,h:.55,r:.4});C={A:mixP(Q.RISE,[k,Q.HOVER],[a*.55,Q.COIL],[b,Q.ROAR]),g:[128-18*b+16*a,-S.sd*16,24+18*b],rw:3,sh:b*1.5};lw=1}
   else if(S.t>=2.62){u=-FL;amp=smooth(3.0,4.2,S.t);if(!S.ot){S.ot=1;S.lv=1;leave(S);const[x,l,v]=S.hp;go_(S,1.75,[[.34,x-20,l+S.sd*18,v+10],[.74,x+16,S.sd*46,v+12],[1.2,216,S.sd*44,26],[1.75,268,S.sd*16,14]],[14,-S.sd*14,-8])}rg=1-smooth(3.0,4.1,S.t)}
   if(S.t>4.3){S.act='body';S.t=0;S.gun=1.2;S.gs=S.sd;S.ring=5.2}}
@@ -94,7 +94,7 @@ export function serpent(f,dt){const S=f.S,B=S.neck,Q=POSE;S.t+=dt;S.T+=dt;const 
  else if(S.act==='away'){u=lerp(-FL,0,smooth(1.0,1.9,S.t));rg=smooth(.2,.9,S.t);sx=S.t<.45?1.7:.6;mo=S.t<.4?.4*smooth(.1,.3,S.t):-.05;amp=1-smooth(.5,1.4,S.t);if(S.t>2.0){S.act='face';S.t=0;S.back=true;S.mt=0;S.took=0;S.m=undefined}}
  else if(S.act==='face'){
   if(S.t<2.1){// 立ち上がって吠え、構えに入る
-   if(S.t<.75){u=0;rg=1;mo=.0;amp=0}else{const[a,b]=blow(S.t,{at:1.16,w:.36,s:.18,h:.45,r:.5});C={A:mixP(Q.HOVER,[a,Q.COIL],[b,Q.ROAR]),g:[112-10*b,-(S.sd||1)*14,20+16*b],rw:3,sh:b*1.4};lw=1;mo=1.12*smooth(.98,1.14,S.t)*smooth(1.95,1.6,S.t);mw=9;mz=.55}S.gl=[98,(S.sd||1)*-13,13];S.gt=1}
+   if(S.t<.75){u=0;rg=1;mo=.0;amp=0;S.ry=0}else{if(S.t>1.04&&!S.ry){S.ry=1;f.emit('bellow',{p:S.node[0].p.slice(),k:1})}const[a,b]=blow(S.t,{at:1.16,w:.36,s:.18,h:.45,r:.5});C={A:mixP(Q.HOVER,[a,Q.COIL],[b,Q.ROAR]),g:[112-10*b,-(S.sd||1)*14,20+16*b],rw:3,sh:b*1.4};lw=1;mo=1.12*smooth(.98,1.14,S.t)*smooth(1.95,1.6,S.t);mw=9;mz=.55}S.gl=[98,(S.sd||1)*-13,13];S.gt=1}
   else if(S.m==='ram'){// 突進: 全身を巻いて縮み、狙いを定め、ぴたりと止まってから突っ込む。抜けた後は頭上を越えて前へ戻る
    S.mt+=dt;S.op=true;S.charge=.6;const kw=Math.max(.2,f.kw_||1);if(!S.rw){S.rw=1;S.rb=0;S.lv=0;f.emit('ram',{p:th.p})}
    if(S.mt<1.15){if(S.mt<.75)S.rl=[f.l,f.h];const c=1-(1-sat(S.mt/.8))**2.6;C={A:mixP(Q.HOVER,[c,Q.SPRING]),g:[lerp(150,196,c),S.rl[0]/kw*.55,S.rl[1]*.5+14+16*c],rw:4.2,sh:S.mt>.8?2.2*smooth(.8,1.1,S.mt):0,sw:9};lw=1;mo=S.mt<.25?-.05:lerp(.6,1.12,smooth(.3,1.1,S.mt));mw=7}

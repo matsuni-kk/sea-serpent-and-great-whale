@@ -64,7 +64,8 @@ export class GSound{
   case'volley':if(e.n>=4)this.f(e.n>=8?'gate_center':'gate',null,{rate:1+.04*Math.min(12,e.n),g:2});break;
   case'shoot':this.f('warn_pull',e.p,{rate:.82,g:-6,near:.12});break;
   case'dmg':this.f('hit',null,{pan:(Math.random()-.5)*.5,g:1});break;
-  case'boss':this.f('stomp',e.p,{near:.15,rate:.84,g:1});this.voice(e.p,{delay:.35,rate:.94,g:1});break;
+  case'boss':this.f('stomp',e.p,{near:.15,rate:.84,g:1});/* 海蛇は口を開く時に 'bellow' が来るので、ここでは吠えない */if(e.k!=='serpent')this.voice(e.p,{delay:.35,rate:.94,g:1});break;
+  case'bellow':this.voice(e.p,{rate:e.k?1.04:.94,g:e.k?0:1});break;
   case'open':this.f('spool',e.p,{near:.1,g:4,rate:.9});this.f('warn_brake',null,{g:-1});break;
   case'stun':this.m?.stopCue('spool');this.f('blast_l',e.p,{near:.3});this.f('gate_center',null,{g:2,rate:.9});break;
   case'beam':this.m?.stopCue('spool');this.f('launch',null,{rate:.8,g:2});this.f('beam_start',null,{g:6,rate:.7});break;
